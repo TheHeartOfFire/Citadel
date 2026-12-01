@@ -4,8 +4,10 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Citadel.Contracts/Citadel.Contracts.csproj" />
+    <Project Path="src/Citadel.Hub.Core/Citadel.Hub.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Citadel.Contracts.Tests/Citadel.Contracts.Tests.csproj" />
+    <Project Path="tests/Citadel.Hub.Core.Tests/Citadel.Hub.Core.Tests.csproj" />
   </Folder>
 </Solution>
