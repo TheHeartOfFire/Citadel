@@ -6,14 +6,7 @@ using Citadel.Contracts.Models;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
-{
-    options.SerializerOptions.PropertyNamingPolicy = CitadelJsonOptions.Default.PropertyNamingPolicy;
-    options.SerializerOptions.DefaultIgnoreCondition = CitadelJsonOptions.Default.DefaultIgnoreCondition;
-    foreach (var converter in CitadelJsonOptions.Default.Converters)
-    {
-        options.SerializerOptions.Converters.Add(converter);
-    }
-});
+    CitadelJsonOptions.ApplyTo(options.SerializerOptions));
 
 var app = builder.Build();
 

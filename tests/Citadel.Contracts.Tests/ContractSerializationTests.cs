@@ -120,4 +120,33 @@ public class ContractSerializationTests
         CitadelHeaders.ThemeId.Should().Be("X-Citadel-Theme");
         CitadelHeaders.AcceptLanguage.Should().Be("Accept-Language");
     }
+
+    [Fact]
+    public void CitadelJsonOptions_ApplyTo_ShouldConfigureTargetOptionsWithoutDuplicatingConverters()
+    {
+        var target = new JsonSerializerOptions();
+        CitadelJsonOptions.ApplyTo(target);
+        CitadelJsonOptions.ApplyTo(target);
+
+        var task = new CompiledTaskDto(
+            Id: "tsk-1",
+            ModuleId: "sample-module",
+            Title: "Test ApplyTo",
+            IsCompleted: false,
+            Priority: TaskPriority.High);
+
+        var actualJson = JsonSerializer.Serialize(task, target);
+        var expectedJson = JsonSerializer.Serialize(task, CitadelJsonOptions.Default);
+
+        actualJson.Should().Be(expectedJson);
+        target.Converters.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CitadelJsonOptions_ApplyTo_ShouldThrowWhenTargetIsNull()
+    {
+        var act = () => CitadelJsonOptions.ApplyTo(null!);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
 }

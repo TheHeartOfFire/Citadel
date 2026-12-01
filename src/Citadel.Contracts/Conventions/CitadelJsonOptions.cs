@@ -13,14 +13,28 @@ public static class CitadelJsonOptions
     /// </summary>
     public static JsonSerializerOptions Default { get; } = CreateDefault();
 
+    /// <summary>
+    /// Applies the standard Citadel HTTP/JSON serialization settings to an existing <see cref="JsonSerializerOptions"/> instance.
+    /// </summary>
+    /// <param name="target">The serializer options instance to configure.</param>
+    public static void ApplyTo(JsonSerializerOptions target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        target.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        target.PropertyNameCaseInsensitive = true;
+        target.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+
+        if (!target.Converters.OfType<JsonStringEnumConverter>().Any())
+        {
+            target.Converters.Add(new JsonStringEnumConverter());
+        }
+    }
+
     private static JsonSerializerOptions CreateDefault()
     {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-        };
-        options.Converters.Add(new JsonStringEnumConverter());
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        ApplyTo(options);
         return options;
     }
 }
