@@ -1,0 +1,8 @@
+- name: Home
+  href: index.md
+- name: Plugin Development
+  href: plugin-development/quickstart.md
+- name: Module Contract
+  href: plugin-development/module-contract.md
+- name: API Reference
+  href: api/

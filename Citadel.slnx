@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/SampleModule/SampleModule.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Citadel.Contracts/Citadel.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Citadel.Contracts.Tests/Citadel.Contracts.Tests.csproj" />
+  </Folder>
+</Solution>
