@@ -64,6 +64,60 @@ public sealed class LocalModuleDiscoveryServiceTests : IDisposable
         (await registry.GetAsync("old-app")).Should().BeNull();
     }
 
+    [Fact]
+    public async Task ScanAsync_WhenHeartbeatUnchangedOrSameBaseAddress_ShouldSkipRedundantManifestHttpCalls()
+    {
+        Directory.CreateDirectory(_tempDir);
+        var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+        var clock = new FixedTimeProvider(now);
+        var filePath = Path.Combine(_tempDir, "budget.json");
+
+        var heartbeat = new ModuleDiscoveryHeartbeat("budget", 1234, new Uri("http://localhost:5101/citadel/manifest"), now);
+        await File.WriteAllTextAsync(filePath, JsonSerializer.Serialize(heartbeat, CitadelJsonOptions.Default));
+
+        var httpCalls = 0;
+        var manifestJson = JsonSerializer.Serialize(
+            new ModuleManifest("budget", "Personal Budget", "0.1.0", "Budget", "http://localhost:5101", [ModuleCapability.Metrics]),
+            CitadelJsonOptions.Default);
+
+        var handler = new StubHandler(_ =>
+        {
+            httpCalls++;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(manifestJson, Encoding.UTF8, "application/json")
+            };
+        });
+
+        var registry = new ModuleRegistry(clock);
+        var service = new LocalModuleDiscoveryService(registry, new HttpClient(handler), _tempDir, clock);
+
+        // First scan: new module -> 1 HTTP call
+        await service.ScanAsync();
+        httpCalls.Should().Be(1);
+
+        // Second scan: file timestamp unchanged -> 0 HTTP calls
+        await service.ScanAsync();
+        httpCalls.Should().Be(1);
+
+        // Heartbeat refreshed at same BaseAddress (newer write time) -> still 0 extra HTTP calls
+        var refreshed = heartbeat with { UpdatedUtc = now.AddSeconds(30) };
+        await File.WriteAllTextAsync(filePath, JsonSerializer.Serialize(refreshed, CitadelJsonOptions.Default));
+        File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow.AddSeconds(5));
+
+        await service.ScanAsync();
+        httpCalls.Should().Be(1);
+
+        // Module restarts on a new port -> must re-fetch manifest (2nd HTTP call) and update BaseAddress
+        var moved = heartbeat with { ManifestUrl = new Uri("http://localhost:5201/citadel/manifest"), UpdatedUtc = now.AddSeconds(60) };
+        await File.WriteAllTextAsync(filePath, JsonSerializer.Serialize(moved, CitadelJsonOptions.Default));
+        File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow.AddSeconds(10));
+
+        await service.ScanAsync();
+        httpCalls.Should().Be(2);
+        (await registry.GetAsync("budget"))!.BaseAddress.Should().Be(new Uri("http://localhost:5201/"));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))
