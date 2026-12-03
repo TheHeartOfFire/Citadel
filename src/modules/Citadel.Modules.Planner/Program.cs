@@ -121,6 +121,28 @@ app.MapGet("/", async (PlannerService planner, CancellationToken ct) =>
 app.MapGet("/citadel/sidebar", async (PlannerService planner, CancellationToken ct) =>
     Results.Content(await RenderPlannerHtmlAsync(planner, compact: true, ct), "text/html"));
 
+app.MapPost("/ui/add", async (HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var raw = form["rawText"].ToString();
+    var returnTo = form["returnTo"].ToString();
+    if (!string.IsNullOrWhiteSpace(raw))
+    {
+        var parsed = QuickCaptureParser.Parse(new IngestItemDto(raw, PlannerService.ModuleId));
+        await planner.CreateTaskAsync(parsed.Title, parsed.Priority, parsed.Scope, TaskImpact.LowImpact, parsed.SkillName, tags: parsed.Tags, ct: ct);
+    }
+
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
+app.MapPost("/ui/toggle/{id}", async (string id, HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var returnTo = form["returnTo"].ToString();
+    await planner.ToggleTaskAsync(id, ct: ct);
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
 app.Run();
 
 static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool compact, CancellationToken ct)
@@ -129,9 +151,10 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
     var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
     var fruit = RadarFilter.GetLowHangingFruit(all, DateTimeOffset.UtcNow);
     var metrics = await planner.GetMetricCardsAsync(ct);
+    var returnPath = compact ? "/citadel/sidebar" : "/";
 
     var itemsHtml = string.Join("", radar.Select(t =>
-        $"<li><strong>{System.Net.WebUtility.HtmlEncode(t.Title)}</strong> <span class='tag'>{t.Priority}</span> {(t.SkillName is not null ? $"<span class='skill'>+{System.Net.WebUtility.HtmlEncode(t.SkillName)}</span>" : "")}</li>"));
+        $"<li><div class='row'><div><strong>{System.Net.WebUtility.HtmlEncode(t.Title)}</strong> <span class='tag'>{t.Priority}</span> {(t.SkillName is not null ? $"<span class='skill'>+{System.Net.WebUtility.HtmlEncode(t.SkillName)}</span>" : "")}</div><form method='post' action='/ui/toggle/{t.Id}'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Done</button></form></div></li>"));
 
     var metricsHtml = string.Join("", metrics.Select(m =>
         $"<div class='card'><div class='label'>{System.Net.WebUtility.HtmlEncode(m.Label)}</div><div class='val'>{System.Net.WebUtility.HtmlEncode(m.Value)}</div></div>"));
@@ -151,6 +174,11 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
             .card { background:#11051F; border:1px solid #2C2540; border-radius:10px; padding:12px 16px; min-width:130px; }
             .label { color:#AEB9CC; font-size:12px; }
             .val { font-size:20px; font-weight:700; color:#E6F1FF; }
+            .add { display:flex; gap:8px; margin-bottom:16px; }
+            input[type=text] { flex:1; background:#11051F; color:#E6F1FF; border:1px solid #2C2540; border-radius:8px; padding:10px 12px; }
+            button { background:#5865F2; color:#E6F1FF; border:none; border-radius:8px; padding:10px 14px; cursor:pointer; font-weight:600; }
+            .btn-sm { background:#1A1429; border:1px solid #5865F2; padding:5px 10px; font-size:12px; }
+            .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
             .tag { color:#9B5CDB; font-size:12px; margin-left:6px; }
             .skill { color:#5865F2; font-size:12px; margin-left:6px; }
             ul { list-style:none; padding:0; }
@@ -161,6 +189,11 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
           <div class="wrap">
             <h1>Citadel Planner</h1>
             <div class="grid">{{metricsHtml}}</div>
+            <form class="add" method="post" action="/ui/add">
+              <input type="hidden" name="returnTo" value="{{returnPath}}" />
+              <input type="text" name="rawText" placeholder="Add task (!high @today +Skill #tag)..." required />
+              <button type="submit">Add</button>
+            </form>
             <h3>On Radar ({{radar.Count}}) · Low-Hanging Fruit ({{fruit.Count}})</h3>
             <ul>{{itemsHtml}}</ul>
           </div>

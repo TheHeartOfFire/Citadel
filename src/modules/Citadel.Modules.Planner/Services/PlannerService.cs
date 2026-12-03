@@ -113,6 +113,20 @@ public sealed class PlannerService
                     cid,
                     JsonSerializer.Serialize(updatedSkill, CitadelJsonOptions.Default)));
             }
+
+            if (entity.DueUtc.HasValue)
+            {
+                var allEntities = await _db.Tasks.ToListAsync(ct);
+                var shifted = SequentialScheduleShifter.ShiftDownstream(allEntities.Select(ToModel), ToModel(entity));
+                var shiftedLookup = shifted.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+                foreach (var candidate in allEntities)
+                {
+                    if (shiftedLookup.TryGetValue(candidate.Id, out var updated) && candidate.DueUtc != updated.DueUtc)
+                    {
+                        candidate.DueUtc = updated.DueUtc;
+                    }
+                }
+            }
         }
 
         await _db.SaveChangesAsync(ct);
