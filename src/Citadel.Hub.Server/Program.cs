@@ -1,0 +1,165 @@
+using Citadel.Contracts.Conventions;
+using Citadel.Contracts.Models;
+using Citadel.Hub.Core.Interfaces;
+using Citadel.Hub.Core.Models;
+using Citadel.Hub.Core.Services;
+using Citadel.Hub.Infrastructure.Http;
+using Citadel.Hub.Infrastructure.Persistence;
+using Citadel.Hub.Infrastructure.Security;
+using Citadel.Hub.Server.Hubs;
+using Citadel.Hub.Server.Models;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var appDataDir = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "Citadel");
+var defaultDbPath = Path.Combine(appDataDir, "citadel.db");
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+    CitadelJsonOptions.ApplyTo(options.SerializerOptions));
+
+builder.Services.AddOpenApi();
+builder.Services.AddSignalR();
+
+builder.Services.AddDbContext<CitadelDbContext>(options =>
+    options.UseSqlite($"Data Source={defaultDbPath}"));
+
+builder.Services.AddHttpClient<IModuleClient, HttpModuleClient>();
+builder.Services.AddScoped<IModuleRegistry, SqliteModuleRegistry>();
+builder.Services.AddScoped<INorthStarStore, SqliteNorthStarStore>();
+builder.Services.AddScoped<IHubAggregator, HubAggregator>();
+builder.Services.AddScoped<IIngestRouter, IngestRouter>();
+builder.Services.AddScoped<IEventRouter, EventRouter>();
+builder.Services.AddSingleton<IAiTrustPolicyEvaluator, AiTrustPolicyEvaluator>();
+builder.Services.AddSingleton<ISecretStore>(_ => new DpapiSecretStore());
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<CitadelDbContext>();
+    var dataSource = db.Database.GetDbConnection().DataSource;
+    await SqliteDatabaseInitializer.InitializeAsync(db, string.IsNullOrWhiteSpace(dataSource) ? null : dataSource);
+}
+
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers[CitadelHeaders.CorrelationId].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(correlationId))
+    {
+        correlationId = Guid.NewGuid().ToString("N");
+    }
+
+    context.Items[CitadelHeaders.CorrelationId] = correlationId;
+    context.Response.Headers[CitadelHeaders.CorrelationId] = correlationId;
+    await next();
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+}
+
+static string GetCorrelationId(HttpContext ctx) =>
+    ctx.Items[CitadelHeaders.CorrelationId]?.ToString() ?? Guid.NewGuid().ToString("N");
+
+app.MapGet("/health", () =>
+    Results.Ok(new { status = "Healthy", timestampUtc = DateTimeOffset.UtcNow }));
+
+app.MapGet("/api/north-star", async (INorthStarStore store, CancellationToken ct) =>
+    Results.Ok(await store.GetAsync(ct)));
+
+app.MapPut("/api/north-star", async (NorthStarProfile profile, INorthStarStore store, CancellationToken ct) =>
+{
+    await store.SaveAsync(profile, ct);
+    return Results.Ok(profile);
+});
+
+app.MapGet("/api/modules", async (IModuleRegistry registry, CancellationToken ct) =>
+    Results.Ok(await registry.GetAllAsync(ct)));
+
+app.MapPost("/api/modules/register", async (
+    RegisterModuleRequest request,
+    IModuleRegistry registry,
+    IHubContext<CitadelUpdatesHub> hub,
+    CancellationToken ct) =>
+{
+    var reg = await registry.RegisterAsync(request.BaseAddress, request.Manifest, ct);
+    await hub.Clients.All.SendAsync("ModulesChanged", reg.ModuleId, ct);
+    return Results.Ok(reg);
+});
+
+app.MapGet("/api/calendar", async (
+    DateTimeOffset? from,
+    DateTimeOffset? to,
+    IHubAggregator aggregator,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var start = from ?? DateTimeOffset.UtcNow.Date;
+    var end = to ?? start.AddDays(7);
+    return Results.Ok(await aggregator.GetCalendarEventsAsync(start, end, GetCorrelationId(ctx), ct));
+});
+
+app.MapGet("/api/tasks", async (IHubAggregator aggregator, HttpContext ctx, CancellationToken ct) =>
+    Results.Ok(await aggregator.GetTasksAsync(GetCorrelationId(ctx), ct)));
+
+app.MapPost("/api/tasks/{moduleId}/{taskId}/toggle", async (
+    string moduleId,
+    string taskId,
+    IHubAggregator aggregator,
+    IHubContext<CitadelUpdatesHub> hub,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var updated = await aggregator.ToggleTaskAsync(moduleId, taskId, GetCorrelationId(ctx), ct);
+    if (updated is null)
+    {
+        return Results.NotFound();
+    }
+
+    await hub.Clients.All.SendAsync("TaskToggled", updated, ct);
+    return Results.Ok(updated);
+});
+
+app.MapGet("/api/metrics", async (IHubAggregator aggregator, HttpContext ctx, CancellationToken ct) =>
+    Results.Ok(await aggregator.GetMetricsAsync(GetCorrelationId(ctx), ct)));
+
+app.MapPost("/api/ingest", async (
+    IngestItemDto item,
+    IIngestRouter router,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var result = await router.RouteAsync(item, GetCorrelationId(ctx), ct);
+    return result.Succeeded ? Results.Ok(result) : Results.BadRequest(result);
+});
+
+app.MapPost("/api/events", async (
+    CitadelEventEnvelope envelope,
+    IEventRouter router,
+    IHubContext<CitadelUpdatesHub> hub,
+    CancellationToken ct) =>
+{
+    var result = await router.PublishAsync(envelope, ct);
+    if (!result.WasDuplicate)
+    {
+        await hub.Clients.All.SendAsync("EventPublished", envelope, ct);
+    }
+
+    return Results.Ok(result);
+});
+
+app.MapHub<CitadelUpdatesHub>("/hubs/citadel");
+
+app.Run();
+
+/// <summary>
+/// Entry point marker for integration testing via <c>WebApplicationFactory&lt;Program&gt;</c>.
+/// </summary>
+public partial class Program;
