@@ -1,0 +1,173 @@
+using Citadel.Contracts.Conventions;
+using Citadel.Contracts.Enums;
+using Citadel.Contracts.Models;
+using Citadel.Modules.Planner.Data;
+using Citadel.Modules.Planner.Domain;
+using Citadel.Modules.Planner.Services;
+using Citadel.Modules.Sdk;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Citadel");
+var dbPath = Path.Combine(appDataDir, "planner.db");
+
+builder.Services.AddCitadelModuleDefaults();
+builder.Services.AddDbContext<PlannerDbContext>(o => o.UseSqlite($"Data Source={dbPath}"));
+builder.Services.AddScoped<PlannerService>();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<PlannerDbContext>();
+    var dir = Path.GetDirectoryName(db.Database.GetDbConnection().DataSource);
+    if (!string.IsNullOrWhiteSpace(dir))
+    {
+        Directory.CreateDirectory(dir);
+    }
+
+    await db.Database.EnsureCreatedAsync();
+}
+
+app.UseCitadelSpoke(new ModuleManifest(
+    Id: PlannerService.ModuleId,
+    Name: "Citadel Planner",
+    Version: "0.1.0",
+    Description: "Bandwidth-aware schedule, radar tasks, habit streaks, and RPG skill progression.",
+    LaunchUrl: string.Empty,
+    Capabilities: [ModuleCapability.Calendar, ModuleCapability.Tasks, ModuleCapability.Metrics, ModuleCapability.Ingest, ModuleCapability.Events],
+    DefaultAiTrustTier: AiTrustTier.Off,
+    SupportedLocales: ["en-US"],
+    SidebarUrl: "/citadel/sidebar"));
+
+app.MapGet("/citadel/tasks", async (PlannerService planner, CancellationToken ct) =>
+{
+    var all = await planner.GetAllTasksAsync(ct);
+    var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
+    var projected = radar.Select(t =>
+        new CompiledTaskDto(t.Id, PlannerService.ModuleId, t.Title, t.IsCompleted, t.Priority, t.Scope, t.DueUtc, t.Tags)).ToArray();
+    return Results.Ok(projected);
+});
+
+app.MapPost("/citadel/tasks/{id}/toggle", async (
+    string id,
+    DateTimeOffset? completedAtUtc,
+    PlannerService planner,
+    HttpContext ctx,
+    CancellationToken ct) =>
+{
+    var cid = ctx.Request.Headers[CitadelHeaders.CorrelationId].FirstOrDefault();
+    var outcome = await planner.ToggleTaskAsync(id, cid, completedAtUtc, ct);
+    if (outcome is null)
+    {
+        return Results.NotFound();
+    }
+
+    var t = outcome.Task;
+    return Results.Ok(new CompiledTaskDto(t.Id, PlannerService.ModuleId, t.Title, t.IsCompleted, t.Priority, t.Scope, t.DueUtc, t.Tags));
+});
+
+app.MapGet("/citadel/calendar", async (DateTimeOffset? from, DateTimeOffset? to, PlannerService planner, CancellationToken ct) =>
+{
+    var start = from ?? DateTimeOffset.UtcNow.Date;
+    var end = to ?? start.AddDays(7);
+    var blocks = await planner.GetTimeBlocksAsync(start, end, ct);
+    var events = blocks.Select(b =>
+        new CalendarEventDto(
+            b.Id,
+            PlannerService.ModuleId,
+            b.Title,
+            b.StartUtc,
+            b.EndUtc,
+            b.Bandwidth.ToString(),
+            b.Bandwidth == BandwidthMode.Leisure ? "AccentGlow" : "AccentPrimary",
+            $"/")).ToArray();
+    return Results.Ok(events);
+});
+
+app.MapGet("/citadel/metrics", async (PlannerService planner, CancellationToken ct) =>
+    Results.Ok(await planner.GetMetricCardsAsync(ct)));
+
+app.MapPost("/citadel/ingest", async (IngestItemDto item, PlannerService planner, CancellationToken ct) =>
+{
+    var parsed = QuickCaptureParser.Parse(item);
+    var created = await planner.CreateTaskAsync(
+        parsed.Title,
+        parsed.Priority,
+        parsed.Scope,
+        TaskImpact.LowImpact,
+        parsed.SkillName,
+        tags: parsed.Tags,
+        ct: ct);
+
+    var dto = new CompiledTaskDto(created.Id, PlannerService.ModuleId, created.Title, created.IsCompleted, created.Priority, created.Scope, created.DueUtc, created.Tags);
+    return Results.Created($"/citadel/tasks/{created.Id}", dto);
+});
+
+app.MapPost("/citadel/events", (CitadelEventEnvelope envelope) =>
+    Results.Accepted(value: new { received = envelope.EventId, envelope.EventType }));
+
+app.MapGet("/citadel/history", async (DateTimeOffset? from, DateTimeOffset? to, PlannerService planner, CancellationToken ct) =>
+{
+    var end = to ?? DateTimeOffset.UtcNow;
+    var start = from ?? DateTimeOffset.MinValue;
+    return Results.Ok(await planner.GetHistorySummaryAsync(start, end, ct));
+});
+
+app.MapGet("/", async (PlannerService planner, CancellationToken ct) =>
+    Results.Content(await RenderPlannerHtmlAsync(planner, compact: false, ct), "text/html"));
+
+app.MapGet("/citadel/sidebar", async (PlannerService planner, CancellationToken ct) =>
+    Results.Content(await RenderPlannerHtmlAsync(planner, compact: true, ct), "text/html"));
+
+app.Run();
+
+static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool compact, CancellationToken ct)
+{
+    var all = await planner.GetAllTasksAsync(ct);
+    var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
+    var fruit = RadarFilter.GetLowHangingFruit(all, DateTimeOffset.UtcNow);
+    var metrics = await planner.GetMetricCardsAsync(ct);
+
+    var itemsHtml = string.Join("", radar.Select(t =>
+        $"<li><strong>{System.Net.WebUtility.HtmlEncode(t.Title)}</strong> <span class='tag'>{t.Priority}</span> {(t.SkillName is not null ? $"<span class='skill'>+{System.Net.WebUtility.HtmlEncode(t.SkillName)}</span>" : "")}</li>"));
+
+    var metricsHtml = string.Join("", metrics.Select(m =>
+        $"<div class='card'><div class='label'>{System.Net.WebUtility.HtmlEncode(m.Label)}</div><div class='val'>{System.Net.WebUtility.HtmlEncode(m.Value)}</div></div>"));
+
+    var widthStyle = compact ? "max-width:360px;" : "max-width:900px;";
+    return $$"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Citadel Planner</title>
+          <style>
+            body { background:#050510; color:#E6F1FF; font-family:Inter,Segoe UI,sans-serif; margin:0; padding:20px; }
+            .wrap { {{widthStyle}} margin:0 auto; }
+            h1 { color:#5865F2; margin-top:0; }
+            .grid { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+            .card { background:#11051F; border:1px solid #2C2540; border-radius:10px; padding:12px 16px; min-width:130px; }
+            .label { color:#AEB9CC; font-size:12px; }
+            .val { font-size:20px; font-weight:700; color:#E6F1FF; }
+            .tag { color:#9B5CDB; font-size:12px; margin-left:6px; }
+            .skill { color:#5865F2; font-size:12px; margin-left:6px; }
+            ul { list-style:none; padding:0; }
+            li { background:#1A1429; border:1px solid #2C2540; border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+          </style>
+        </head>
+        <body>
+          <div class="wrap">
+            <h1>Citadel Planner</h1>
+            <div class="grid">{{metricsHtml}}</div>
+            <h3>On Radar ({{radar.Count}}) · Low-Hanging Fruit ({{fruit.Count}})</h3>
+            <ul>{{itemsHtml}}</ul>
+          </div>
+        </body>
+        </html>
+        """;
+}
+
+/// <summary>Entry point marker for integration testing.</summary>
+public partial class Program;
