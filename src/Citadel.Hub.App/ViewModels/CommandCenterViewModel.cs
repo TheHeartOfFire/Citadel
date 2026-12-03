@@ -6,6 +6,7 @@ using Citadel.Hub.App.Localization;
 using Citadel.Hub.App.Theming;
 using Citadel.Hub.Core.Interfaces;
 using Citadel.Hub.Core.Models;
+using Citadel.Hub.Infrastructure.Discovery;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -23,6 +24,7 @@ public partial class CommandCenterViewModel : ObservableObject
     private readonly IIngestRouter _ingestRouter;
     private readonly IThemeEngine _themeEngine;
     private readonly ILocalizationService _localization;
+    private readonly LocalModuleDiscoveryService? _discoveryService;
 
     private NorthStarProfile _profile = NorthStarProfile.CreateDefault();
 
@@ -56,7 +58,8 @@ public partial class CommandCenterViewModel : ObservableObject
         IHubAggregator aggregator,
         IIngestRouter ingestRouter,
         IThemeEngine themeEngine,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        LocalModuleDiscoveryService? discoveryService = null)
     {
         _northStarStore = northStarStore ?? throw new ArgumentNullException(nameof(northStarStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -64,6 +67,7 @@ public partial class CommandCenterViewModel : ObservableObject
         _ingestRouter = ingestRouter ?? throw new ArgumentNullException(nameof(ingestRouter));
         _themeEngine = themeEngine ?? throw new ArgumentNullException(nameof(themeEngine));
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
+        _discoveryService = discoveryService;
 
         _selectedTheme = _themeEngine.CurrentTheme;
         _selectedCulture = _localization.CurrentCulture;
@@ -142,6 +146,11 @@ public partial class CommandCenterViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
+        if (_discoveryService is not null)
+        {
+            await _discoveryService.ScanAsync(cancellationToken: cancellationToken);
+        }
+
         _profile = await _northStarStore.GetAsync(cancellationToken);
         DailyFocusInput = _profile.DailyFocus ?? string.Empty;
 

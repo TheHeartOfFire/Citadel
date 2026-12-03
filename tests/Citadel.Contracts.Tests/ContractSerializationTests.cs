@@ -19,13 +19,15 @@ public class ContractSerializationTests
             LaunchUrl: "http://localhost:5101",
             Capabilities: [ModuleCapability.Metrics, ModuleCapability.Calendar],
             DefaultAiTrustTier: AiTrustTier.LocalOnly,
-            SupportedLocales: ["en-US", "es-ES"]);
+            SupportedLocales: ["en-US", "es-ES"],
+            SidebarUrl: "http://localhost:5101/citadel/sidebar");
 
         var json = JsonSerializer.Serialize(manifest, CitadelJsonOptions.Default);
 
         json.Should().Contain("\"id\":\"personal-budget\"");
         json.Should().Contain("\"capabilities\":[\"Metrics\",\"Calendar\"]");
         json.Should().Contain("\"defaultAiTrustTier\":\"LocalOnly\"");
+        json.Should().Contain("\"sidebarUrl\":\"http://localhost:5101/citadel/sidebar\"");
 
         var deserialized = JsonSerializer.Deserialize<ModuleManifest>(json, CitadelJsonOptions.Default);
         deserialized.Should().BeEquivalentTo(manifest);

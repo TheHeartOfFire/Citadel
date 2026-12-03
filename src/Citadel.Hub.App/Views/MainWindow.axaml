@@ -11,18 +11,21 @@
   <ScrollViewer Padding="24">
     <StackPanel Spacing="20">
       <!-- Header -->
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
         <TextBlock Text="{Binding AppTitle}"
                    FontSize="24"
                    FontWeight="Bold"
                    Foreground="{DynamicResource CitadelAccentPrimary}"
                    VerticalAlignment="Center" />
-        <ComboBox Grid.Column="1"
+        <Button Grid.Column="1"
+                Content="Refresh"
+                Command="{Binding LoadCommand}" />
+        <ComboBox Grid.Column="2"
                   ItemsSource="{Binding AvailableThemes}"
                   SelectedItem="{Binding SelectedTheme}"
                   DisplayMemberBinding="{Binding Name}"
                   MinWidth="160" />
-        <ComboBox Grid.Column="2"
+        <ComboBox Grid.Column="3"
                   ItemsSource="{Binding SupportedCultures}"
                   SelectedItem="{Binding SelectedCulture}"
                   DisplayMemberBinding="{Binding NativeName}"
@@ -80,6 +83,28 @@
               Padding="16">
         <TextBlock Text="{Binding NoModulesMessage}"
                    Foreground="{DynamicResource CitadelTextSecondary}" />
+      </Border>
+
+      <!-- Connected Modules -->
+      <Border IsVisible="{Binding HasModules}"
+              Background="{DynamicResource CitadelSurfaceSecondary}"
+              BorderBrush="{DynamicResource CitadelBorderSubtle}"
+              BorderThickness="1"
+              CornerRadius="{DynamicResource CitadelCornerRadius}"
+              Padding="16">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding ModulesSectionTitle}" FontSize="16" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding Modules}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <TextBlock Text="{Binding Manifest.Name}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding BaseAddress}" Foreground="{DynamicResource CitadelTextSecondary}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </Border>
 
       <!-- Tasks & Metrics -->

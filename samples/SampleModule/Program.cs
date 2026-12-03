@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Citadel.Contracts.Conventions;
 using Citadel.Contracts.Enums;
 using Citadel.Contracts.Models;
@@ -71,6 +72,34 @@ app.MapPost("/citadel/ingest", (IngestItemDto item) =>
     var created = new CompiledTaskDto(id, ModuleId, item.RawText, false, item.Priority, IntentionScope.Daily, Tags: item.Tags);
     tasks[id] = created;
     return Results.Created($"/citadel/tasks/{id}", created);
+});
+
+var discoveryDir = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "Citadel",
+    "discovery");
+var heartbeatPath = Path.Combine(discoveryDir, $"{ModuleId}.json");
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var baseUrl = app.Urls.FirstOrDefault() ?? "http://localhost:5000";
+    Directory.CreateDirectory(discoveryDir);
+    var heartbeat = new
+    {
+        ModuleId,
+        ProcessId = Environment.ProcessId,
+        ManifestUrl = new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), "citadel/manifest"),
+        UpdatedUtc = DateTimeOffset.UtcNow
+    };
+    File.WriteAllText(heartbeatPath, JsonSerializer.Serialize(heartbeat, CitadelJsonOptions.Default));
+});
+
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    if (File.Exists(heartbeatPath))
+    {
+        File.Delete(heartbeatPath);
+    }
 });
 
 app.Run();

@@ -7,6 +7,7 @@ using Citadel.Hub.App.ViewModels;
 using Citadel.Hub.App.Views;
 using Citadel.Hub.Core.Interfaces;
 using Citadel.Hub.Core.Services;
+using Citadel.Hub.Infrastructure.Discovery;
 using Citadel.Hub.Infrastructure.Http;
 using Citadel.Hub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,10 @@ public partial class App : Application
         services.AddScoped<INorthStarStore, SqliteNorthStarStore>();
         services.AddScoped<IHubAggregator, HubAggregator>();
         services.AddScoped<IIngestRouter, IngestRouter>();
+        services.AddScoped<LocalModuleDiscoveryService>(sp =>
+            new LocalModuleDiscoveryService(
+                sp.GetRequiredService<IModuleRegistry>(),
+                sp.GetRequiredService<HttpClient>()));
         services.AddTransient<CommandCenterViewModel>();
 
         return services.BuildServiceProvider();

@@ -13,6 +13,7 @@ namespace Citadel.Contracts.Models;
 /// <param name="Capabilities">Standard projections and event capabilities implemented by this module.</param>
 /// <param name="DefaultAiTrustTier">Recommended default <see cref="AiTrustTier"/> for this module's data.</param>
 /// <param name="SupportedLocales">BCP 47 locale codes supported by this module (e.g., <c>en-US</c>).</param>
+/// <param name="SidebarUrl">Optional compact quick-view URL rendered in the Hub's side panel viewer.</param>
 public sealed record ModuleManifest(
     string Id,
     string Name,
@@ -21,4 +22,5 @@ public sealed record ModuleManifest(
     string LaunchUrl,
     IReadOnlyList<ModuleCapability> Capabilities,
     AiTrustTier DefaultAiTrustTier = AiTrustTier.Off,
-    IReadOnlyList<string>? SupportedLocales = null);
+    IReadOnlyList<string>? SupportedLocales = null,
+    string? SidebarUrl = null);
