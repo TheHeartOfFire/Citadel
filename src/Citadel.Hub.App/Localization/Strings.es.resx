@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Centro de Mando Citadel</value></data>
+  <data name="NorthStarSectionTitle" xml:space="preserve"><value>Estrella Polar Personal</value></data>
+  <data name="DailyFocusLabel" xml:space="preserve"><value>Enfoque Diario</value></data>
+  <data name="QuickCapturePlaceholder" xml:space="preserve"><value>Captura rápida a cualquier módulo...</value></data>
+  <data name="TasksSectionTitle" xml:space="preserve"><value>Tareas Compiladas</value></data>
+  <data name="MetricsSectionTitle" xml:space="preserve"><value>Telemetría y Métricas</value></data>
+  <data name="CalendarSectionTitle" xml:space="preserve"><value>Agenda Próxima</value></data>
+  <data name="ModulesSectionTitle" xml:space="preserve"><value>Módulos Conectados</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Tema</value></data>
+  <data name="LanguageLabel" xml:space="preserve"><value>Idioma</value></data>
+  <data name="NoModulesMessage" xml:space="preserve"><value>No hay módulos conectados. Tu Estrella Polar funciona de forma independiente.</value></data>
+</root>

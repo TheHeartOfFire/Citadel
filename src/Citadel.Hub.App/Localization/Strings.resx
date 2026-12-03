@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Citadel Command Center</value></data>
+  <data name="NorthStarSectionTitle" xml:space="preserve"><value>Personal North Star</value></data>
+  <data name="DailyFocusLabel" xml:space="preserve"><value>Daily Focus</value></data>
+  <data name="QuickCapturePlaceholder" xml:space="preserve"><value>Quick capture to any module...</value></data>
+  <data name="TasksSectionTitle" xml:space="preserve"><value>Compiled Tasks</value></data>
+  <data name="MetricsSectionTitle" xml:space="preserve"><value>Telemetry &amp; Metrics</value></data>
+  <data name="CalendarSectionTitle" xml:space="preserve"><value>Upcoming Schedule</value></data>
+  <data name="ModulesSectionTitle" xml:space="preserve"><value>Connected Modules</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Theme</value></data>
+  <data name="LanguageLabel" xml:space="preserve"><value>Language</value></data>
+  <data name="NoModulesMessage" xml:space="preserve"><value>No modules connected yet. Your Personal North Star works standalone.</value></data>
+</root>
