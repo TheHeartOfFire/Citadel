@@ -5,42 +5,42 @@ namespace Citadel.Hub.App.Theming;
 /// </summary>
 public static class BuiltInThemes
 {
-    /// <summary>Default warm obsidian &amp; ember Heartfire dark theme.</summary>
+    /// <summary>Default mystic blue-white fire, smokey obsidian, and purple Heartfire dark theme.</summary>
     public static CitadelThemeDefinition HeartfireDark { get; } = new(
         Id: "heartfire-dark",
         Name: "Heartfire Dark",
         IsDark: true,
         IsHighContrast: false,
-        SurfacePrimary: "#121014",
-        SurfaceSecondary: "#1B171F",
-        SurfaceElevated: "#25202B",
-        TextPrimary: "#F5EFE6",
-        TextSecondary: "#B8AEA4",
-        AccentPrimary: "#E86A33",
-        AccentGlow: "#FF9F45",
-        StatusSuccess: "#4ADE80",
+        SurfacePrimary: "#050510",
+        SurfaceSecondary: "#11051F",
+        SurfaceElevated: "#1A1429",
+        TextPrimary: "#E6F1FF",
+        TextSecondary: "#AEB9CC",
+        AccentPrimary: "#5865F2",
+        AccentGlow: "#9B5CDB",
+        StatusSuccess: "#38BDF8",
         StatusWarning: "#FBBF24",
         StatusDanger: "#F87171",
-        BorderSubtle: "#342D3C",
+        BorderSubtle: "#2C2540",
         CornerRadius: 10);
 
-    /// <summary>Warm parchment Heartfire light theme.</summary>
+    /// <summary>Ice-white fire and mystic purple Heartfire light theme.</summary>
     public static CitadelThemeDefinition HeartfireLight { get; } = new(
         Id: "heartfire-light",
         Name: "Heartfire Light",
         IsDark: false,
         IsHighContrast: false,
-        SurfacePrimary: "#FAF6F0",
-        SurfaceSecondary: "#F1EAE0",
+        SurfacePrimary: "#F4F8FF",
+        SurfaceSecondary: "#E9EFFA",
         SurfaceElevated: "#FFFFFF",
-        TextPrimary: "#1E1916",
-        TextSecondary: "#5C524B",
-        AccentPrimary: "#C84B17",
-        AccentGlow: "#E86A33",
-        StatusSuccess: "#15803D",
+        TextPrimary: "#0B0A14",
+        TextSecondary: "#475569",
+        AccentPrimary: "#3B49DF",
+        AccentGlow: "#7C3AED",
+        StatusSuccess: "#0284C7",
         StatusWarning: "#B45309",
         StatusDanger: "#B91C1C",
-        BorderSubtle: "#DDD2C4",
+        BorderSubtle: "#CBD5E1",
         CornerRadius: 10);
 
     /// <summary>Neutral slate standard dark theme.</summary>
