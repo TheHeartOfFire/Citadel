@@ -8,6 +8,7 @@
     <Project Path="src/Citadel.Hub.Core/Citadel.Hub.Core.csproj" />
     <Project Path="src/Citadel.Hub.Infrastructure/Citadel.Hub.Infrastructure.csproj" />
     <Project Path="src/Citadel.Hub.Server/Citadel.Hub.Server.csproj" />
+    <Project Path="src/Citadel.Modules.Sdk/Citadel.Modules.Sdk.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Citadel.Contracts.Tests/Citadel.Contracts.Tests.csproj" />
@@ -15,5 +16,6 @@
     <Project Path="tests/Citadel.Hub.Core.Tests/Citadel.Hub.Core.Tests.csproj" />
     <Project Path="tests/Citadel.Hub.Infrastructure.Tests/Citadel.Hub.Infrastructure.Tests.csproj" />
     <Project Path="tests/Citadel.Hub.Server.Tests/Citadel.Hub.Server.Tests.csproj" />
+    <Project Path="tests/Citadel.Modules.Sdk.Tests/Citadel.Modules.Sdk.Tests.csproj" />
   </Folder>
 </Solution>
