@@ -191,6 +191,105 @@ public sealed class PlannerService
         ];
     }
 
+    /// <summary>Creates and persists a concurrent <see cref="ProjectTrack"/>.</summary>
+    public async Task<ProjectTrack> AddProjectAsync(
+        string name,
+        int rotationOrder = 1,
+        DateTimeOffset? hardDeadlineUtc = null,
+        int deadlineLeadDays = 14,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var entity = new ProjectTrackEntity
+        {
+            Id = $"prj-{Guid.NewGuid():N}"[..12],
+            Name = name.Trim(),
+            RotationOrder = rotationOrder,
+            HardDeadlineUtc = hardDeadlineUtc,
+            DeadlineLeadDays = Math.Max(0, deadlineLeadDays)
+        };
+        _db.Projects.Add(entity);
+        await _db.SaveChangesAsync(ct);
+        return new ProjectTrack(entity.Id, entity.Name, entity.RotationOrder, entity.LastFocusedUtc, entity.HardDeadlineUtc, entity.DeadlineLeadDays, entity.IsCompleted);
+    }
+
+    /// <summary>Evaluates which project currently holds focus using <see cref="ProjectRotationEngine"/>.</summary>
+    public async Task<ProjectFocusDecision> GetProjectFocusAsync(DateTimeOffset? nowUtc = null, CancellationToken ct = default)
+    {
+        var entities = await _db.Projects.AsNoTracking().ToListAsync(ct);
+        var tracks = entities.Select(e =>
+            new ProjectTrack(e.Id, e.Name, e.RotationOrder, e.LastFocusedUtc, e.HardDeadlineUtc, e.DeadlineLeadDays, e.IsCompleted));
+        return ProjectRotationEngine.SelectFocus(tracks, nowUtc ?? DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>Records when a project was last focused so rotation advances cleanly.</summary>
+    public async Task<bool> MarkProjectFocusedAsync(string projectId, DateTimeOffset? focusedAtUtc = null, CancellationToken ct = default)
+    {
+        var entity = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        entity.LastFocusedUtc = focusedAtUtc ?? DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Creates a daily <see cref="Habit"/>.</summary>
+    public async Task<Habit> CreateHabitAsync(string title, string? skillName = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+
+        var entity = new HabitEntity
+        {
+            Id = $"hab-{Guid.NewGuid():N}"[..12],
+            Title = title.Trim(),
+            SkillName = string.IsNullOrWhiteSpace(skillName) ? null : skillName.Trim()
+        };
+        _db.Habits.Add(entity);
+        await _db.SaveChangesAsync(ct);
+        return new Habit(entity.Id, entity.Title, entity.SkillName, entity.CurrentStreak, entity.BestStreak, entity.LastCompletedDate);
+    }
+
+    /// <summary>Returns all tracked <see cref="Habit"/>s.</summary>
+    public async Task<IReadOnlyList<Habit>> GetHabitsAsync(CancellationToken ct = default)
+    {
+        var entities = await _db.Habits.AsNoTracking().ToListAsync(ct);
+        return entities
+            .Select(e => new Habit(e.Id, e.Title, e.SkillName, e.CurrentStreak, e.BestStreak, e.LastCompletedDate))
+            .ToArray();
+    }
+
+    /// <summary>Records a daily check-in for a habit and awards streak-scaled RPG XP.</summary>
+    public async Task<Habit?> CheckInHabitAsync(string habitId, DateOnly? date = null, CancellationToken ct = default)
+    {
+        var entity = await _db.Habits.FirstOrDefaultAsync(h => h.Id == habitId, ct);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var checkInDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var before = new Habit(entity.Id, entity.Title, entity.SkillName, entity.CurrentStreak, entity.BestStreak, entity.LastCompletedDate);
+        var after = before.RecordCheckIn(checkInDate);
+
+        if (after.LastCompletedDate != before.LastCompletedDate)
+        {
+            entity.CurrentStreak = after.CurrentStreak;
+            entity.BestStreak = after.BestStreak;
+            entity.LastCompletedDate = after.LastCompletedDate;
+
+            var xp = XpCalculator.CalculateTaskXp(TaskPriority.Normal, after.CurrentStreak);
+            var skillName = string.IsNullOrWhiteSpace(entity.SkillName) ? "Discipline" : entity.SkillName;
+            await AwardSkillXpAsync(skillName, xp, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return after;
+    }
+
     /// <summary>Returns indefinite historical completions and skill totals within [<paramref name="fromUtc"/>, <paramref name="toUtc"/>].</summary>
     public async Task<PlannerHistorySummary> GetHistorySummaryAsync(
         DateTimeOffset fromUtc,

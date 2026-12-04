@@ -115,6 +115,21 @@ app.MapGet("/citadel/history", async (DateTimeOffset? from, DateTimeOffset? to, 
     return Results.Ok(await planner.GetHistorySummaryAsync(start, end, ct));
 });
 
+app.MapGet("/citadel/projects/focus", async (PlannerService planner, CancellationToken ct) =>
+    Results.Ok(await planner.GetProjectFocusAsync(ct: ct)));
+
+app.MapPost("/citadel/projects/{id}/focus", async (string id, PlannerService planner, CancellationToken ct) =>
+    await planner.MarkProjectFocusedAsync(id, ct: ct) ? Results.Ok() : Results.NotFound());
+
+app.MapGet("/citadel/habits", async (PlannerService planner, CancellationToken ct) =>
+    Results.Ok(await planner.GetHabitsAsync(ct)));
+
+app.MapPost("/citadel/habits/{id}/checkin", async (string id, PlannerService planner, CancellationToken ct) =>
+{
+    var updated = await planner.CheckInHabitAsync(id, ct: ct);
+    return updated is null ? Results.NotFound() : Results.Ok(updated);
+});
+
 app.MapGet("/", async (PlannerService planner, CancellationToken ct) =>
     Results.Content(await RenderPlannerHtmlAsync(planner, compact: false, ct), "text/html"));
 
@@ -143,6 +158,48 @@ app.MapPost("/ui/toggle/{id}", async (string id, HttpRequest req, PlannerService
     return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
 });
 
+app.MapPost("/ui/projects/add", async (HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var name = form["name"].ToString();
+    var returnTo = form["returnTo"].ToString();
+    if (!string.IsNullOrWhiteSpace(name))
+    {
+        await planner.AddProjectAsync(name, ct: ct);
+    }
+
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
+app.MapPost("/ui/projects/{id}/rotate", async (string id, HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var returnTo = form["returnTo"].ToString();
+    await planner.MarkProjectFocusedAsync(id, ct: ct);
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
+app.MapPost("/ui/habits/add", async (HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var title = form["title"].ToString();
+    var returnTo = form["returnTo"].ToString();
+    if (!string.IsNullOrWhiteSpace(title))
+    {
+        await planner.CreateHabitAsync(title, ct: ct);
+    }
+
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
+app.MapPost("/ui/habits/{id}/checkin", async (string id, HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var returnTo = form["returnTo"].ToString();
+    await planner.CheckInHabitAsync(id, ct: ct);
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
 app.Run();
 
 static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool compact, CancellationToken ct)
@@ -151,7 +208,16 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
     var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
     var fruit = RadarFilter.GetLowHangingFruit(all, DateTimeOffset.UtcNow);
     var metrics = await planner.GetMetricCardsAsync(ct);
+    var focus = await planner.GetProjectFocusAsync(ct: ct);
+    var habits = await planner.GetHabitsAsync(ct);
     var returnPath = compact ? "/citadel/sidebar" : "/";
+
+    var focusHtml = focus.ActiveProject is null
+        ? "<div class='card'><div class='label'>Project Focus</div><div class='val'>No active projects</div></div>"
+        : $"<div class='card'><div class='row'><div><div class='label'>Current Project Focus {(focus.IsDeadlineOverride ? "<span class='tag'>DEADLINE OVERRIDE</span>" : "")}</div><div class='val'>{System.Net.WebUtility.HtmlEncode(focus.ActiveProject.Name)}</div></div><form method='post' action='/ui/projects/{focus.ActiveProject.Id}/rotate'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Rotate Focus</button></form></div></div>";
+
+    var habitsHtml = string.Join("", habits.Select(h =>
+        $"<li><div class='row'><div><strong>{System.Net.WebUtility.HtmlEncode(h.Title)}</strong> <span class='skill'>{h.CurrentStreak}d streak</span></div><form method='post' action='/ui/habits/{h.Id}/checkin'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Check In</button></form></div></li>"));
 
     var itemsHtml = string.Join("", radar.Select(t =>
         $"<li><div class='row'><div><strong>{System.Net.WebUtility.HtmlEncode(t.Title)}</strong> <span class='tag'>{t.Priority}</span> {(t.SkillName is not null ? $"<span class='skill'>+{System.Net.WebUtility.HtmlEncode(t.SkillName)}</span>" : "")}</div><form method='post' action='/ui/toggle/{t.Id}'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Done</button></form></div></li>"));
@@ -171,10 +237,10 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
             .wrap { {{widthStyle}} margin:0 auto; }
             h1 { color:#5865F2; margin-top:0; }
             .grid { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
-            .card { background:#11051F; border:1px solid #2C2540; border-radius:10px; padding:12px 16px; min-width:130px; }
+            .card { background:#11051F; border:1px solid #2C2540; border-radius:10px; padding:12px 16px; min-width:130px; flex:1; }
             .label { color:#AEB9CC; font-size:12px; }
             .val { font-size:20px; font-weight:700; color:#E6F1FF; }
-            .add { display:flex; gap:8px; margin-bottom:16px; }
+            .add { display:flex; gap:8px; margin-bottom:12px; }
             input[type=text] { flex:1; background:#11051F; color:#E6F1FF; border:1px solid #2C2540; border-radius:8px; padding:10px 12px; }
             button { background:#5865F2; color:#E6F1FF; border:none; border-radius:8px; padding:10px 14px; cursor:pointer; font-weight:600; }
             .btn-sm { background:#1A1429; border:1px solid #5865F2; padding:5px 10px; font-size:12px; }
@@ -189,13 +255,26 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
           <div class="wrap">
             <h1>Citadel Planner</h1>
             <div class="grid">{{metricsHtml}}</div>
+            <div style="margin-bottom:16px;">{{focusHtml}}</div>
             <form class="add" method="post" action="/ui/add">
               <input type="hidden" name="returnTo" value="{{returnPath}}" />
               <input type="text" name="rawText" placeholder="Add task (!high @today +Skill #tag)..." required />
-              <button type="submit">Add</button>
+              <button type="submit">Add Task</button>
             </form>
             <h3>On Radar ({{radar.Count}}) · Low-Hanging Fruit ({{fruit.Count}})</h3>
             <ul>{{itemsHtml}}</ul>
+            <h3>Daily Habits ({{habits.Count}})</h3>
+            <form class="add" method="post" action="/ui/habits/add">
+              <input type="hidden" name="returnTo" value="{{returnPath}}" />
+              <input type="text" name="title" placeholder="New daily habit..." required />
+              <button type="submit">Add Habit</button>
+            </form>
+            <ul>{{habitsHtml}}</ul>
+            <form class="add" method="post" action="/ui/projects/add">
+              <input type="hidden" name="returnTo" value="{{returnPath}}" />
+              <input type="text" name="name" placeholder="Add project to rotation..." required />
+              <button type="submit">Add Project</button>
+            </form>
           </div>
         </body>
         </html>

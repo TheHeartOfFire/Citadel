@@ -69,5 +69,31 @@ public sealed class PlannerServiceTests : IDisposable
         summary.Skills.Should().ContainSingle(s => s.Name == "Household" && s.Level == 2);
     }
 
+    [Fact]
+    public async Task Projects_And_Habits_ShouldPersistRotateAndAwardStreakXp()
+    {
+        await using var db = new PlannerDbContext(_dbOptions);
+        var service = new PlannerService(db);
+        var now = new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero);
+
+        var p1 = await service.AddProjectAsync("Citadel Hub", rotationOrder: 1);
+        var p2 = await service.AddProjectAsync("Cookbook", rotationOrder: 2);
+
+        await service.MarkProjectFocusedAsync(p1.Id, now.AddDays(-1));
+        await service.MarkProjectFocusedAsync(p2.Id, now.AddDays(-5));
+
+        var focus = await service.GetProjectFocusAsync(now);
+        focus.ActiveProject!.Id.Should().Be(p2.Id);
+
+        var habit = await service.CreateHabitAsync("Morning Walk", "Fitness");
+        var checkIn = await service.CheckInHabitAsync(habit.Id, DateOnly.FromDateTime(now.UtcDateTime));
+
+        checkIn.Should().NotBeNull();
+        checkIn!.CurrentStreak.Should().Be(1);
+
+        var metrics = await service.GetMetricCardsAsync();
+        metrics.Should().Contain(m => m.Id == "planner-habit-streak" && m.Value == "1");
+    }
+
     public void Dispose() => _connection.Dispose();
 }

@@ -22,6 +22,9 @@ public sealed class PlannerDbContext : DbContext
     /// <summary>Persisted scheduled timeline blocks.</summary>
     public DbSet<TimeBlockEntity> TimeBlocks => Set<TimeBlockEntity>();
 
+    /// <summary>Persisted concurrent project tracks for focus rotation.</summary>
+    public DbSet<ProjectTrackEntity> Projects => Set<ProjectTrackEntity>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +54,12 @@ public sealed class PlannerDbContext : DbContext
             e.ToTable("TimeBlocks");
             e.HasKey(x => x.Id);
             e.Property(x => x.Bandwidth).HasConversion<string>().HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<ProjectTrackEntity>(e =>
+        {
+            e.ToTable("Projects");
+            e.HasKey(x => x.Id);
         });
     }
 }
