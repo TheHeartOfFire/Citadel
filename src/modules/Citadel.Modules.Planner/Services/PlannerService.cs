@@ -133,7 +133,7 @@ public sealed class PlannerService
         return new TaskToggleOutcome(ToModel(entity), xpAwarded, events);
     }
 
-    /// <summary>Returns all scheduled <see cref="TimeBlock"/>s overlapping the given UTC window.</summary>
+    /// <summary>Returns all scheduled <see cref="TimeBlock"/>s overlapping the given UTC window, expanding recurrences.</summary>
     public async Task<IReadOnlyList<TimeBlock>> GetTimeBlocksAsync(
         DateTimeOffset fromUtc,
         DateTimeOffset toUtc,
@@ -141,9 +141,9 @@ public sealed class PlannerService
     {
         var blocks = await _db.TimeBlocks.AsNoTracking().ToListAsync(ct);
         return blocks
-            .Where(b => b.EndUtc >= fromUtc && b.StartUtc <= toUtc)
+            .Select(b => new TimeBlock(b.Id, b.Title, b.StartUtc, b.EndUtc, b.Bandwidth, b.LinkedTaskId, b.Recurrence))
+            .SelectMany(b => b.ExpandOccurrences(fromUtc, toUtc))
             .OrderBy(b => b.StartUtc)
-            .Select(b => new TimeBlock(b.Id, b.Title, b.StartUtc, b.EndUtc, b.Bandwidth, b.LinkedTaskId))
             .ToArray();
     }
 
@@ -154,6 +154,7 @@ public sealed class PlannerService
         DateTimeOffset endUtc,
         BandwidthMode bandwidth = BandwidthMode.Focused,
         string? linkedTaskId = null,
+        RecurrencePattern recurrence = RecurrencePattern.None,
         CancellationToken ct = default)
     {
         var entity = new TimeBlockEntity
@@ -163,11 +164,12 @@ public sealed class PlannerService
             StartUtc = startUtc,
             EndUtc = endUtc,
             Bandwidth = bandwidth,
-            LinkedTaskId = linkedTaskId
+            LinkedTaskId = linkedTaskId,
+            Recurrence = recurrence
         };
         _db.TimeBlocks.Add(entity);
         await _db.SaveChangesAsync(ct);
-        return new TimeBlock(entity.Id, entity.Title, entity.StartUtc, entity.EndUtc, entity.Bandwidth, entity.LinkedTaskId);
+        return new TimeBlock(entity.Id, entity.Title, entity.StartUtc, entity.EndUtc, entity.Bandwidth, entity.LinkedTaskId, entity.Recurrence);
     }
 
     /// <summary>Deletes a scheduled <see cref="TimeBlock"/> by ID.</summary>

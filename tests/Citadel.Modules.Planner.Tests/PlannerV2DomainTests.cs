@@ -45,4 +45,26 @@ public class PlannerV2DomainTests
         shifted.Single(t => t.Id == "c").DueUtc.Should().Be(plannedC.AddDays(2));
         shifted.Single(t => t.Id == "x").DueUtc.Should().Be(plannedB);
     }
+
+    [Fact]
+    public void TimeBlockRecurrence_Weekdays_ShouldProjectMondayToFridayAndSkipWeekends()
+    {
+        // 2026-12-07 is a Monday
+        var mondayStart = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+        var workBlock = new TimeBlock(
+            "blk-work",
+            "Work",
+            mondayStart,
+            mondayStart.AddHours(8),
+            BandwidthMode.Elastic,
+            Recurrence: RecurrencePattern.Weekdays);
+
+        var weekStart = new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
+        var weekEnd = weekStart.AddDays(7); // Mon..Sun
+
+        var occurrences = workBlock.ExpandOccurrences(weekStart, weekEnd);
+
+        occurrences.Should().HaveCount(5);
+        occurrences.Select(o => o.StartUtc.DayOfWeek).Should().NotContain([DayOfWeek.Saturday, DayOfWeek.Sunday]);
+    }
 }

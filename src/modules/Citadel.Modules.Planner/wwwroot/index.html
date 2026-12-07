@@ -43,12 +43,20 @@
 
           <form class="quick-block-form" id="blockForm">
             <input type="text" id="blockTitle" placeholder="Schedule block (click an hour below or type here)..." required />
-            <input type="time" id="blockStart" value="09:00" />
-            <input type="number" id="blockDuration" value="60" min="15" max="720" step="15" title="Duration (minutes)" />
-            <select id="blockBandwidth">
+            <input type="time" id="blockStart" value="09:00" title="Start time" />
+            <input type="time" id="blockEnd" value="10:00" title="End time" />
+            <select id="blockBandwidth" title="Bandwidth mode">
               <option value="Elastic">Elastic</option>
               <option value="Focused" selected>Focused</option>
               <option value="Leisure">Leisure</option>
+            </select>
+            <select id="blockRecurrence" title="Recurrence">
+              <option value="None" selected>Once</option>
+              <option value="Daily">Every Day</option>
+              <option value="Weekdays">Weekdays (Mon–Fri)</option>
+              <option value="Weekends">Weekends</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
             </select>
             <button type="submit" class="btn-primary">Schedule</button>
           </form>

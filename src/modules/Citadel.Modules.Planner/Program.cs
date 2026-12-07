@@ -39,6 +39,18 @@ using (var scope = app.Services.CreateScope())
             "IsCompleted" INTEGER NOT NULL
         );
         """);
+
+    var conn = db.Database.GetDbConnection();
+    await conn.OpenAsync();
+    using var cmd = conn.CreateCommand();
+    cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('TimeBlocks') WHERE name = 'Recurrence';";
+    var hasRecurrence = Convert.ToInt64(await cmd.ExecuteScalarAsync()) > 0;
+    if (!hasRecurrence)
+    {
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "TimeBlocks" ADD COLUMN "Recurrence" TEXT NOT NULL DEFAULT 'None';
+            """);
+    }
 }
 
 app.UseDefaultFiles();
@@ -177,7 +189,7 @@ app.MapGet("/api/planner/dashboard", async (DateOnly? date, PlannerService plann
 
 app.MapPost("/api/planner/blocks", async (CreateTimeBlockRequest req, PlannerService planner, CancellationToken ct) =>
 {
-    var created = await planner.CreateTimeBlockAsync(req.Title, req.StartUtc, req.EndUtc, req.Bandwidth, req.LinkedTaskId, ct);
+    var created = await planner.CreateTimeBlockAsync(req.Title, req.StartUtc, req.EndUtc, req.Bandwidth, req.LinkedTaskId, req.Recurrence, ct);
     return Results.Created($"/api/planner/blocks/{created.Id}", created);
 });
 
@@ -390,7 +402,8 @@ public sealed record CreateTimeBlockRequest(
     DateTimeOffset StartUtc,
     DateTimeOffset EndUtc,
     BandwidthMode Bandwidth = BandwidthMode.Focused,
-    string? LinkedTaskId = null);
+    string? LinkedTaskId = null,
+    RecurrencePattern Recurrence = RecurrencePattern.None);
 
 /// <summary>Request payload for adding a project to the focus rotation.</summary>
 public sealed record CreateProjectRequest(

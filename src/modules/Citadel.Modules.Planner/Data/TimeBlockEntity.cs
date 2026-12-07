@@ -22,4 +22,7 @@ public sealed class TimeBlockEntity
 
     /// <summary>Optional linked task ID.</summary>
     public string? LinkedTaskId { get; set; }
+
+    /// <summary>Recurrence cadence.</summary>
+    public RecurrencePattern Recurrence { get; set; } = RecurrencePattern.None;
 }

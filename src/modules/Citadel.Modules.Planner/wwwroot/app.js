@@ -26,14 +26,19 @@ function shiftDay(days) {
 document.getElementById('blockForm').addEventListener('submit', async e => {
   e.preventDefault();
   const title = document.getElementById('blockTitle').value.trim();
-  const time = document.getElementById('blockStart').value || '09:00';
-  const duration = parseInt(document.getElementById('blockDuration').value || '60', 10);
+  const startTime = document.getElementById('blockStart').value || '09:00';
+  const endTime = document.getElementById('blockEnd').value || '10:00';
   const bandwidth = document.getElementById('blockBandwidth').value;
+  const recurrence = document.getElementById('blockRecurrence').value;
   if (!title) return;
 
-  const start = new Date(`${activeDate}T${time}:00Z`);
-  const end = new Date(start.getTime() + duration * 60000);
-  await createBlock(title, start.toISOString(), end.toISOString(), bandwidth, null);
+  const start = new Date(`${activeDate}T${startTime}:00Z`);
+  let end = new Date(`${activeDate}T${endTime}:00Z`);
+  if (end <= start) {
+    end = new Date(start.getTime() + 60 * 60000);
+  }
+
+  await createBlock(title, start.toISOString(), end.toISOString(), bandwidth, null, recurrence);
   document.getElementById('blockTitle').value = '';
   await refresh();
 });
@@ -85,11 +90,11 @@ document.getElementById('projectForm').addEventListener('submit', async e => {
   await refresh();
 });
 
-async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId) {
+async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId, recurrence = 'None') {
   await fetch('/api/planner/blocks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, startUtc, endUtc, bandwidth, linkedTaskId })
+    body: JSON.stringify({ title, startUtc, endUtc, bandwidth, linkedTaskId, recurrence })
   });
 }
 
@@ -139,7 +144,9 @@ function renderTimeline(blocks) {
 
     slot.addEventListener('click', e => {
       if (e.target.closest('.block-card')) return;
+      const nextHour = Math.min(23, hour + 1);
       document.getElementById('blockStart').value = `${String(hour).padStart(2, '0')}:00`;
+      document.getElementById('blockEnd').value = `${String(nextHour).padStart(2, '0')}:00`;
       document.getElementById('blockTitle').focus();
     });
 
@@ -167,10 +174,11 @@ function renderTimeline(blocks) {
       card.className = `block-card ${mode}`;
       const startStr = new Date(b.startUtc).toISOString().slice(11, 16);
       const endStr = new Date(b.endUtc).toISOString().slice(11, 16);
+      const recLabel = b.recurrence && b.recurrence !== 'None' ? ` · ${escapeHtml(b.recurrence)}` : '';
       card.innerHTML = `
         <div>
           <strong>${escapeHtml(b.title)}</strong>
-          <div class="block-meta">${startStr}–${endStr} · ${escapeHtml(b.bandwidth)}</div>
+          <div class="block-meta">${startStr}–${endStr} · ${escapeHtml(b.bandwidth)}${recLabel}</div>
         </div>
         <button class="btn-ghost" title="Remove block">&times;</button>
       `;

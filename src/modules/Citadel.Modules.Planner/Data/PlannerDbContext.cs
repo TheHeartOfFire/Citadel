@@ -54,6 +54,7 @@ public sealed class PlannerDbContext : DbContext
             e.ToTable("TimeBlocks");
             e.HasKey(x => x.Id);
             e.Property(x => x.Bandwidth).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Recurrence).HasConversion<string>().HasMaxLength(16);
         });
 
         modelBuilder.Entity<ProjectTrackEntity>(e =>
