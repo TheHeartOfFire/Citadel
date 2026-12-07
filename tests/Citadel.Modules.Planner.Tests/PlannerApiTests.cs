@@ -55,6 +55,31 @@ public sealed class PlannerApiTests : IClassFixture<PlannerApiTests.TestFactory>
         (await sidebarResp.Content.ReadAsStringAsync()).Should().Contain("Citadel Planner");
     }
 
+    [Fact]
+    public async Task UiAddTimeBlock_ShouldAppearInCitadelCalendar()
+    {
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["title"] = "Work (Elastic)",
+            ["startTime"] = "09:00",
+            ["durationMinutes"] = "120",
+            ["bandwidth"] = "Elastic",
+            ["returnTo"] = "/"
+        });
+
+        var postResp = await _client.PostAsync("/ui/blocks/add", form);
+        postResp.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Found, HttpStatusCode.Redirect);
+
+        var from = DateTimeOffset.UtcNow.Date.AddDays(-1);
+        var to = from.AddDays(3);
+        var events = await _client.GetFromJsonAsync<CalendarEventDto[]>(
+            $"/citadel/calendar?from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}",
+            CitadelJsonOptions.Default);
+
+        events.Should().NotBeNull();
+        events!.Should().Contain(e => e.Title == "Work (Elastic)" && e.Category == "Elastic");
+    }
+
     public sealed class TestFactory : WebApplicationFactory<Program>, IDisposable
     {
         private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"citadel-pln-api-{Guid.NewGuid():N}");

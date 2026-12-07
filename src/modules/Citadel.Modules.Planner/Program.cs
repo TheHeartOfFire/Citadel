@@ -28,6 +28,17 @@ using (var scope = app.Services.CreateScope())
     }
 
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "Projects" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_Projects" PRIMARY KEY,
+            "Name" TEXT NOT NULL,
+            "RotationOrder" INTEGER NOT NULL,
+            "LastFocusedUtc" TEXT NULL,
+            "HardDeadlineUtc" TEXT NULL,
+            "DeadlineLeadDays" INTEGER NOT NULL,
+            "IsCompleted" INTEGER NOT NULL
+        );
+        """);
 }
 
 app.UseCitadelSpoke(new ModuleManifest(
@@ -200,21 +211,49 @@ app.MapPost("/ui/habits/{id}/checkin", async (string id, HttpRequest req, Planne
     return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
 });
 
+app.MapPost("/ui/blocks/add", async (HttpRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var form = await req.ReadFormAsync(ct);
+    var title = form["title"].ToString();
+    var startTimeText = form["startTime"].ToString();
+    var durationText = form["durationMinutes"].ToString();
+    var bandwidthText = form["bandwidth"].ToString();
+    var returnTo = form["returnTo"].ToString();
+
+    if (!string.IsNullOrWhiteSpace(title))
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var startTime = TimeOnly.TryParse(startTimeText, out var parsedTime) ? parsedTime : new TimeOnly(9, 0);
+        var duration = int.TryParse(durationText, out var mins) && mins > 0 ? mins : 60;
+        var bandwidth = Enum.TryParse<BandwidthMode>(bandwidthText, ignoreCase: true, out var mode) ? mode : BandwidthMode.Focused;
+
+        var startUtc = new DateTimeOffset(today.ToDateTime(startTime), TimeSpan.Zero);
+        await planner.CreateTimeBlockAsync(title, startUtc, startUtc.AddMinutes(duration), bandwidth, ct: ct);
+    }
+
+    return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
+});
+
 app.Run();
 
 static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool compact, CancellationToken ct)
 {
     var all = await planner.GetAllTasksAsync(ct);
-    var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
-    var fruit = RadarFilter.GetLowHangingFruit(all, DateTimeOffset.UtcNow);
+    var now = DateTimeOffset.UtcNow;
+    var radar = RadarFilter.GetActiveRadar(all, now);
+    var fruit = RadarFilter.GetLowHangingFruit(all, now);
     var metrics = await planner.GetMetricCardsAsync(ct);
-    var focus = await planner.GetProjectFocusAsync(ct: ct);
+    var focus = await planner.GetProjectFocusAsync(now, ct);
     var habits = await planner.GetHabitsAsync(ct);
+    var blocks = await planner.GetTimeBlocksAsync(now.Date, now.Date.AddDays(1), ct);
     var returnPath = compact ? "/citadel/sidebar" : "/";
 
     var focusHtml = focus.ActiveProject is null
         ? "<div class='card'><div class='label'>Project Focus</div><div class='val'>No active projects</div></div>"
         : $"<div class='card'><div class='row'><div><div class='label'>Current Project Focus {(focus.IsDeadlineOverride ? "<span class='tag'>DEADLINE OVERRIDE</span>" : "")}</div><div class='val'>{System.Net.WebUtility.HtmlEncode(focus.ActiveProject.Name)}</div></div><form method='post' action='/ui/projects/{focus.ActiveProject.Id}/rotate'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Rotate Focus</button></form></div></div>";
+
+    var blocksHtml = string.Join("", blocks.Select(b =>
+        $"<li><div class='row'><div><strong>{System.Net.WebUtility.HtmlEncode(b.Title)}</strong> <span class='tag'>{b.Bandwidth}</span></div><span class='skill'>{b.StartUtc:HH:mm}–{b.EndUtc:HH:mm}</span></div></li>"));
 
     var habitsHtml = string.Join("", habits.Select(h =>
         $"<li><div class='row'><div><strong>{System.Net.WebUtility.HtmlEncode(h.Title)}</strong> <span class='skill'>{h.CurrentStreak}d streak</span></div><form method='post' action='/ui/habits/{h.Id}/checkin'><input type='hidden' name='returnTo' value='{returnPath}' /><button type='submit' class='btn-sm'>Check In</button></form></div></li>"));
@@ -240,8 +279,9 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
             .card { background:#11051F; border:1px solid #2C2540; border-radius:10px; padding:12px 16px; min-width:130px; flex:1; }
             .label { color:#AEB9CC; font-size:12px; }
             .val { font-size:20px; font-weight:700; color:#E6F1FF; }
-            .add { display:flex; gap:8px; margin-bottom:12px; }
-            input[type=text] { flex:1; background:#11051F; color:#E6F1FF; border:1px solid #2C2540; border-radius:8px; padding:10px 12px; }
+            .add { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+            input, select { background:#11051F; color:#E6F1FF; border:1px solid #2C2540; border-radius:8px; padding:10px 12px; }
+            input[type=text] { flex:1; min-width:160px; }
             button { background:#5865F2; color:#E6F1FF; border:none; border-radius:8px; padding:10px 14px; cursor:pointer; font-weight:600; }
             .btn-sm { background:#1A1429; border:1px solid #5865F2; padding:5px 10px; font-size:12px; }
             .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -263,6 +303,20 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
             </form>
             <h3>On Radar ({{radar.Count}}) · Low-Hanging Fruit ({{fruit.Count}})</h3>
             <ul>{{itemsHtml}}</ul>
+            <h3>Today's Schedule ({{blocks.Count}})</h3>
+            <form class="add" method="post" action="/ui/blocks/add">
+              <input type="hidden" name="returnTo" value="{{returnPath}}" />
+              <input type="text" name="title" placeholder="Block title (e.g. Work, Dishes, Leisure)..." required />
+              <input type="time" name="startTime" value="09:00" />
+              <input type="number" name="durationMinutes" value="60" min="5" max="720" style="width:80px;" />
+              <select name="bandwidth">
+                <option value="Elastic">Elastic</option>
+                <option value="Focused" selected>Focused</option>
+                <option value="Leisure">Leisure</option>
+              </select>
+              <button type="submit">Schedule</button>
+            </form>
+            <ul>{{blocksHtml}}</ul>
             <h3>Daily Habits ({{habits.Count}})</h3>
             <form class="add" method="post" action="/ui/habits/add">
               <input type="hidden" name="returnTo" value="{{returnPath}}" />
