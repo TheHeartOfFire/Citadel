@@ -93,6 +93,11 @@ public sealed class PlannerServiceTests : IDisposable
 
         var metrics = await service.GetMetricCardsAsync();
         metrics.Should().Contain(m => m.Id == "planner-habit-streak" && m.Value == "1");
+
+        var rpg = await service.GetRpgProfileAsync();
+        rpg.TotalXp.Should().BeGreaterThanOrEqualTo(30);
+        rpg.BestStreakDays.Should().Be(1);
+        rpg.Skills.Should().ContainSingle(s => s.Name == "Fitness" && s.ProgressPercent >= 0);
     }
 
     public void Dispose() => _connection.Dispose();

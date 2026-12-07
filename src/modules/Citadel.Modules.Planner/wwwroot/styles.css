@@ -325,3 +325,31 @@ input, select {
   justify-content: space-between;
   align-items: center;
 }
+
+.rpg-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+  border-color: var(--accent-purple);
+  background: linear-gradient(135deg, rgba(88, 101, 242, 0.14), rgba(155, 92, 219, 0.14));
+}
+
+.rpg-level-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.rpg-stats {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}

@@ -194,6 +194,44 @@ public sealed class PlannerService
             .ToArray();
     }
 
+    /// <summary>Builds the dedicated RPG character sheet summary including skill bars and recent quest log.</summary>
+    public async Task<RpgProfileSummary> GetRpgProfileAsync(CancellationToken ct = default)
+    {
+        var skills = await GetSkillsAsync(ct);
+        var habits = await _db.Habits.AsNoTracking().ToListAsync(ct);
+        var completedTasks = await _db.Tasks.AsNoTracking()
+            .Where(t => t.IsCompleted && t.CompletedUtc != null)
+            .ToListAsync(ct);
+
+        var skillViews = skills.Select(s =>
+        {
+            var floorXp = (s.Level - 1) * (s.Level - 1) * 50;
+            var nextXp = s.Level * s.Level * 50;
+            var span = Math.Max(1, nextXp - floorXp);
+            var pct = Math.Clamp((int)Math.Round(((double)(s.TotalXp - floorXp) / span) * 100), 0, 100);
+            return new RpgSkillView(s.Name, s.TotalXp, s.Level, floorXp, nextXp, Math.Max(0, nextXp - s.TotalXp), pct);
+        }).ToArray();
+
+        var recentQuests = completedTasks
+            .OrderByDescending(t => t.CompletedUtc)
+            .Take(10)
+            .Select(t => new RecentQuestEntry(
+                t.Id,
+                t.Title,
+                string.IsNullOrWhiteSpace(t.SkillName) ? "General" : t.SkillName,
+                t.Priority,
+                XpCalculator.CalculateTaskXp(t.Priority),
+                t.CompletedUtc!.Value))
+            .ToArray();
+
+        return new RpgProfileSummary(
+            TotalLevel: Math.Max(1, skillViews.Sum(s => s.Level)),
+            TotalXp: skillViews.Sum(s => s.TotalXp),
+            BestStreakDays: habits.Count > 0 ? habits.Max(h => h.BestStreak) : 0,
+            Skills: skillViews,
+            RecentQuests: recentQuests);
+    }
+
     /// <summary>Builds <see cref="MetricCardDto"/> telemetry cards for the Hub overview.</summary>
     public async Task<IReadOnlyList<MetricCardDto>> GetMetricCardsAsync(CancellationToken ct = default)
     {

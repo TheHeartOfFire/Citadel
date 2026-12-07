@@ -159,6 +159,7 @@ app.MapGet("/api/planner/dashboard", async (DateOnly? date, PlannerService plann
     var focus = await planner.GetProjectFocusAsync(now, ct);
     var habits = await planner.GetHabitsAsync(ct);
     var skills = await planner.GetSkillsAsync(ct);
+    var rpg = await planner.GetRpgProfileAsync(ct);
 
     return Results.Ok(new
     {
@@ -169,7 +170,8 @@ app.MapGet("/api/planner/dashboard", async (DateOnly? date, PlannerService plann
         LowHangingFruit = lowHangingFruit,
         Blocks = blocks,
         Habits = habits,
-        Skills = skills
+        Skills = skills,
+        Rpg = rpg
     });
 });
 

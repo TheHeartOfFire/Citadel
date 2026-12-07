@@ -229,21 +229,45 @@ async function refresh() {
   renderTasks('fruitList', fruit);
   renderTasks('focusedList', focused);
 
-  // RPG Skills (basic rendering here; dedicated RPG view next!)
-  const skills = data.skills || [];
+  const rpg = data.rpg || { totalLevel: 1, totalXp: 0, bestStreakDays: 0, skills: [], recentQuests: [] };
+  document.getElementById('rpgCharacterBanner').innerHTML = `
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span class="rpg-level-orb">Total Lv ${rpg.totalLevel}</span>
+      <div>
+        <div class="task-title">Citadel Adventurer</div>
+        <div class="task-sub">${rpg.skills.length} active skills · Streak Bonus: +${Math.min(50, rpg.bestStreakDays * 5)} XP</div>
+      </div>
+    </div>
+    <div class="rpg-stats">
+      <div><div class="metric-label">Total XP</div><strong>${rpg.totalXp} XP</strong></div>
+      <div><div class="metric-label">Best Streak</div><strong>${rpg.bestStreakDays} days</strong></div>
+    </div>
+  `;
+
+  const skills = rpg.skills || [];
   document.getElementById('skillsGrid').innerHTML = skills.length === 0
     ? '<p class="hint">Complete a task or habit with +Skill to earn your first XP!</p>'
-    : skills.map(s => {
-        const nextLevelXp = Math.pow(s.level, 2) * 50;
-        const prevLevelXp = Math.pow(s.level - 1, 2) * 50;
-        const pct = Math.min(100, Math.round(((s.totalXp - prevLevelXp) / Math.max(1, nextLevelXp - prevLevelXp)) * 100));
-        return `
-          <div class="skill-card">
-            <div class="row"><strong>${escapeHtml(s.name)}</strong><span class="badge">Lv ${s.level}</span></div>
-            <div class="task-sub">${s.totalXp} XP</div>
-            <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
-          </div>`;
-      }).join('');
+    : skills.map(s => `
+        <div class="skill-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${escapeHtml(s.name)}</strong>
+            <span class="badge">Lv ${s.level}</span>
+          </div>
+          <div class="task-sub">${s.totalXp} / ${s.nextLevelXp} XP · ${s.xpToNextLevel} XP to Lv ${s.level + 1}</div>
+          <div class="xp-bar"><div class="xp-fill" style="width:${s.progressPercent}%"></div></div>
+        </div>`).join('');
+
+  const quests = rpg.recentQuests || [];
+  document.getElementById('questLogList').innerHTML = quests.length === 0
+    ? '<li class="hint">No completed quests yet.</li>'
+    : quests.map(q => `
+        <li class="task-item" style="cursor:default;">
+          <div>
+            <div class="task-title">${escapeHtml(q.title)}</div>
+            <div class="task-sub">${q.completedUtc.slice(0, 10)} · +${escapeHtml(q.skillName)}</div>
+          </div>
+          <span class="badge">+${q.xpAwarded} XP</span>
+        </li>`).join('');
 
   const habitsUl = document.getElementById('habitsList');
   habitsUl.innerHTML = '';
