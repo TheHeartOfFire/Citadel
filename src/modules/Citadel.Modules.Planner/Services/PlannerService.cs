@@ -172,6 +172,31 @@ public sealed class PlannerService
         return new TimeBlock(entity.Id, entity.Title, entity.StartUtc, entity.EndUtc, entity.Bandwidth, entity.LinkedTaskId, entity.Recurrence);
     }
 
+    /// <summary>Updates an existing scheduled <see cref="TimeBlock"/>.</summary>
+    public async Task<TimeBlock?> UpdateTimeBlockAsync(
+        string blockId,
+        string title,
+        DateTimeOffset startUtc,
+        DateTimeOffset endUtc,
+        BandwidthMode bandwidth,
+        RecurrencePattern recurrence,
+        CancellationToken ct = default)
+    {
+        var entity = await _db.TimeBlocks.FirstOrDefaultAsync(b => b.Id == blockId, ct);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        entity.Title = title.Trim();
+        entity.StartUtc = startUtc;
+        entity.EndUtc = endUtc;
+        entity.Bandwidth = bandwidth;
+        entity.Recurrence = recurrence;
+        await _db.SaveChangesAsync(ct);
+        return new TimeBlock(entity.Id, entity.Title, entity.StartUtc, entity.EndUtc, entity.Bandwidth, entity.LinkedTaskId, entity.Recurrence);
+    }
+
     /// <summary>Deletes a scheduled <see cref="TimeBlock"/> by ID.</summary>
     public async Task<bool> DeleteTimeBlockAsync(string blockId, CancellationToken ct = default)
     {

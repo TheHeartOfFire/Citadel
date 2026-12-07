@@ -1,4 +1,5 @@
 let activeDate = new Date().toISOString().slice(0, 10);
+let editingBlockId = null;
 
 document.querySelectorAll('.tab').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -23,6 +24,27 @@ function shiftDay(days) {
   refresh();
 }
 
+document.getElementById('blockCancelBtn').addEventListener('click', resetBlockForm);
+
+function resetBlockForm() {
+  editingBlockId = null;
+  document.getElementById('blockTitle').value = '';
+  document.getElementById('blockSubmitBtn').textContent = 'Schedule';
+  document.getElementById('blockCancelBtn').style.display = 'none';
+}
+
+function startEditBlock(block) {
+  editingBlockId = block.id;
+  document.getElementById('blockTitle').value = block.title;
+  document.getElementById('blockStart').value = new Date(block.startUtc).toISOString().slice(11, 16);
+  document.getElementById('blockEnd').value = new Date(block.endUtc).toISOString().slice(11, 16);
+  document.getElementById('blockBandwidth').value = block.bandwidth || 'Focused';
+  document.getElementById('blockRecurrence').value = block.recurrence || 'None';
+  document.getElementById('blockSubmitBtn').textContent = 'Save Changes';
+  document.getElementById('blockCancelBtn').style.display = 'inline-block';
+  document.getElementById('blockTitle').focus();
+}
+
 document.getElementById('blockForm').addEventListener('submit', async e => {
   e.preventDefault();
   const title = document.getElementById('blockTitle').value.trim();
@@ -38,8 +60,13 @@ document.getElementById('blockForm').addEventListener('submit', async e => {
     end = new Date(start.getTime() + 60 * 60000);
   }
 
-  await createBlock(title, start.toISOString(), end.toISOString(), bandwidth, null, recurrence);
-  document.getElementById('blockTitle').value = '';
+  if (editingBlockId) {
+    await updateBlock(editingBlockId, title, start.toISOString(), end.toISOString(), bandwidth, recurrence);
+  } else {
+    await createBlock(title, start.toISOString(), end.toISOString(), bandwidth, null, recurrence);
+  }
+
+  resetBlockForm();
   await refresh();
 });
 
@@ -95,6 +122,14 @@ async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId, rec
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, startUtc, endUtc, bandwidth, linkedTaskId, recurrence })
+  });
+}
+
+async function updateBlock(id, title, startUtc, endUtc, bandwidth, recurrence = 'None') {
+  await fetch(`/api/planner/blocks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, startUtc, endUtc, bandwidth, recurrence })
   });
 }
 
@@ -206,6 +241,7 @@ function renderTimeline(blocks) {
       </div>
       <button class="btn-ghost" title="Remove block">&times;</button>
     `;
+    card.addEventListener('click', () => startEditBlock(b));
     card.querySelector('button').addEventListener('click', e => {
       e.stopPropagation();
       deleteBlock(b.id);

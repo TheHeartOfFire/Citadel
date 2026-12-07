@@ -193,6 +193,12 @@ app.MapPost("/api/planner/blocks", async (CreateTimeBlockRequest req, PlannerSer
     return Results.Created($"/api/planner/blocks/{created.Id}", created);
 });
 
+app.MapPut("/api/planner/blocks/{id}", async (string id, CreateTimeBlockRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var updated = await planner.UpdateTimeBlockAsync(id, req.Title, req.StartUtc, req.EndUtc, req.Bandwidth, req.Recurrence, ct);
+    return updated is null ? Results.NotFound() : Results.Ok(updated);
+});
+
 app.MapDelete("/api/planner/blocks/{id}", async (string id, PlannerService planner, CancellationToken ct) =>
     await planner.DeleteTimeBlockAsync(id, ct) ? Results.NoContent() : Results.NotFound());
 

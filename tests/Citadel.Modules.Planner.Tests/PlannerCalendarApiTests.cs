@@ -33,6 +33,16 @@ public sealed class PlannerCalendarApiTests : IClassFixture<PlannerApiTests.Test
         dash.Should().NotBeNull();
         dash!.Blocks.Should().Contain(b => b.Id == created.Id);
 
+        var updateResp = await _client.PutAsJsonAsync(
+            $"/api/planner/blocks/{created.Id}",
+            new { Title = "Work Block", StartUtc = start, EndUtc = start.AddHours(4), Bandwidth = BandwidthMode.Elastic, Recurrence = RecurrencePattern.Weekdays },
+            CitadelJsonOptions.Default);
+        updateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await updateResp.Content.ReadFromJsonAsync<TimeBlock>(CitadelJsonOptions.Default);
+        updated!.Title.Should().Be("Work Block");
+        updated.Bandwidth.Should().Be(BandwidthMode.Elastic);
+        updated.Recurrence.Should().Be(RecurrencePattern.Weekdays);
+
         var deleteResp = await _client.DeleteAsync($"/api/planner/blocks/{created.Id}");
         deleteResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
