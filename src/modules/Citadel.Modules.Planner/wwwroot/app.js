@@ -130,7 +130,11 @@ function renderTimeline(blocks) {
   const grid = document.getElementById('timelineGrid');
   grid.innerHTML = '';
 
-  for (let hour = 6; hour <= 22; hour++) {
+  const startHour = 6;
+  const endHour = 22;
+  const hourHeight = 48;
+
+  for (let hour = startHour; hour <= endHour; hour++) {
     const row = document.createElement('div');
     row.className = 'hour-row';
 
@@ -142,8 +146,7 @@ function renderTimeline(blocks) {
     slot.className = 'hour-slot';
     slot.dataset.hour = String(hour);
 
-    slot.addEventListener('click', e => {
-      if (e.target.closest('.block-card')) return;
+    slot.addEventListener('click', () => {
       const nextHour = Math.min(23, hour + 1);
       document.getElementById('blockStart').value = `${String(hour).padStart(2, '0')}:00`;
       document.getElementById('blockEnd').value = `${String(nextHour).padStart(2, '0')}:00`;
@@ -167,29 +170,50 @@ function renderTimeline(blocks) {
       await refresh();
     });
 
-    const hourBlocks = blocks.filter(b => new Date(b.startUtc).getUTCHours() === hour);
-    hourBlocks.forEach(b => {
-      const card = document.createElement('div');
-      const mode = (b.bandwidth || 'Focused').toLowerCase();
-      card.className = `block-card ${mode}`;
-      const startStr = new Date(b.startUtc).toISOString().slice(11, 16);
-      const endStr = new Date(b.endUtc).toISOString().slice(11, 16);
-      const recLabel = b.recurrence && b.recurrence !== 'None' ? ` · ${escapeHtml(b.recurrence)}` : '';
-      card.innerHTML = `
-        <div>
-          <strong>${escapeHtml(b.title)}</strong>
-          <div class="block-meta">${startStr}–${endStr} · ${escapeHtml(b.bandwidth)}${recLabel}</div>
-        </div>
-        <button class="btn-ghost" title="Remove block">&times;</button>
-      `;
-      card.querySelector('button').addEventListener('click', () => deleteBlock(b.id));
-      slot.appendChild(card);
-    });
-
     row.appendChild(label);
     row.appendChild(slot);
     grid.appendChild(row);
   }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'blocks-overlay';
+
+  blocks.forEach(b => {
+    const startDt = new Date(b.startUtc);
+    const endDt = new Date(b.endUtc);
+    const rawStart = startDt.getUTCHours() + startDt.getUTCMinutes() / 60;
+    const rawEnd = endDt.getUTCHours() + endDt.getUTCMinutes() / 60;
+
+    const clampedStart = Math.max(startHour, Math.min(endHour + 1, rawStart));
+    const clampedEnd = Math.max(clampedStart + 0.5, Math.min(endHour + 1, rawEnd));
+
+    const top = (clampedStart - startHour) * hourHeight + 2;
+    const height = Math.max(26, (clampedEnd - clampedStart) * hourHeight - 4);
+
+    const card = document.createElement('div');
+    const mode = (b.bandwidth || 'Focused').toLowerCase();
+    card.className = `block-card ${mode}`;
+    card.style.top = `${top}px`;
+    card.style.height = `${height}px`;
+
+    const startStr = startDt.toISOString().slice(11, 16);
+    const endStr = endDt.toISOString().slice(11, 16);
+    const recLabel = b.recurrence && b.recurrence !== 'None' ? ` · ${escapeHtml(b.recurrence)}` : '';
+    card.innerHTML = `
+      <div>
+        <strong>${escapeHtml(b.title)}</strong>
+        <div class="block-meta">${startStr}–${endStr} · ${escapeHtml(b.bandwidth)}${recLabel}</div>
+      </div>
+      <button class="btn-ghost" title="Remove block">&times;</button>
+    `;
+    card.querySelector('button').addEventListener('click', e => {
+      e.stopPropagation();
+      deleteBlock(b.id);
+    });
+    overlay.appendChild(card);
+  });
+
+  grid.appendChild(overlay);
 }
 
 function renderTasks(containerId, tasks) {

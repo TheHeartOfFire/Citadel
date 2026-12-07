@@ -193,10 +193,19 @@ input, select {
   overflow-y: auto;
 }
 
+.blocks-overlay {
+  position: absolute;
+  top: 0;
+  left: 62px;
+  right: 8px;
+  bottom: 0;
+  pointer-events: none;
+}
+
 .hour-row {
   display: grid;
   grid-template-columns: 56px 1fr;
-  min-height: 44px;
+  height: 48px;
   border-bottom: 1px solid rgba(44, 37, 64, 0.55);
 }
 
@@ -209,7 +218,7 @@ input, select {
 
 .hour-slot {
   position: relative;
-  padding: 4px 6px;
+  height: 48px;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -218,28 +227,38 @@ input, select {
 .hour-slot.drag-over { background: rgba(155, 92, 219, 0.22); outline: 1px dashed var(--accent-purple); }
 
 .block-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: auto;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding: 6px 10px;
   border-radius: 8px;
-  margin-bottom: 4px;
   font-size: 13px;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .block-card.elastic {
-  background: rgba(88, 101, 242, 0.12);
+  z-index: 1;
+  background: rgba(88, 101, 242, 0.10);
   border: 1px dashed var(--accent-blue);
 }
 
 .block-card.focused {
-  background: rgba(88, 101, 242, 0.25);
+  z-index: 2;
+  left: 12px;
+  background: rgba(88, 101, 242, 0.28);
   border: 1px solid var(--accent-blue);
 }
 
 .block-card.leisure {
-  background: rgba(155, 92, 219, 0.24);
+  z-index: 2;
+  left: 12px;
+  background: rgba(155, 92, 219, 0.28);
   border: 1px solid var(--accent-purple);
 }
 
