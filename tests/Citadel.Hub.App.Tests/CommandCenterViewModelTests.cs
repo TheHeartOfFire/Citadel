@@ -122,7 +122,9 @@ public class CommandCenterViewModelTests
 
         var client = new StubClient
         {
-            Tasks = [new CompiledTaskDto("p1", "planner", "Test Sidebar Task", false)]
+            Tasks = [new CompiledTaskDto("p1", "planner", "Test Sidebar Task", false)],
+            SidebarPanel = new SidebarPanelDto("planner", "Citadel Planner",
+                [new SidebarWidgetDto("h1", SidebarWidgetKind.Heading, "Project Focus")])
         };
 
         var vm = new CommandCenterViewModel(
@@ -131,15 +133,18 @@ public class CommandCenterViewModelTests
             new HubAggregator(registry, client),
             new IngestRouter(registry, client),
             new ThemeEngine(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))),
-            new ResxLocalizationService());
+            new ResxLocalizationService(),
+            moduleClient: client);
 
         await vm.LoadCommand.ExecuteAsync(null);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         vm.SidebarModules.Should().ContainSingle(m => m.ModuleId == "planner");
         vm.SelectedSidebarModule.Should().NotBeNull();
         vm.SelectedSidebarModule!.ModuleId.Should().Be("planner");
         vm.SelectedSidebarUri.Should().Be("http://localhost:55481/citadel/sidebar");
         vm.SelectedSidebarTasks.Should().ContainSingle(t => t.Id == "p1");
+        vm.SidebarWidgets.Should().ContainSingle(w => w.IsHeading && w.Label == "Project Focus");
     }
 
     private sealed class InMemoryNorthStarStore : INorthStarStore
@@ -178,5 +183,13 @@ public class CommandCenterViewModelTests
 
         public Task<bool> PublishEventAsync(ModuleRegistration module, CitadelEventEnvelope envelope, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
+
+        public Task<SidebarPanelDto?> GetSidebarPanelAsync(ModuleRegistration module, string correlationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(SidebarPanel);
+
+        public Task<bool> InvokeSidebarActionAsync(ModuleRegistration module, string method, string actionPath, string correlationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public SidebarPanelDto? SidebarPanel { get; init; }
     }
 }

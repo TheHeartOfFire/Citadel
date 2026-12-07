@@ -109,6 +109,42 @@ public sealed class HttpModuleClient : IModuleClient
         CancellationToken cancellationToken = default) =>
         PostJsonAsync(module, "citadel/events", envelope, envelope.CorrelationId, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<SidebarPanelDto?> GetSidebarPanelAsync(
+        ModuleRegistration module,
+        string correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, module, "citadel/sidebar/ui", correlationId);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<SidebarPanelDto>(CitadelJsonOptions.Default, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> InvokeSidebarActionAsync(
+        ModuleRegistration module,
+        string method,
+        string actionPath,
+        string correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionPath);
+
+        var httpMethod = string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase)
+            ? HttpMethod.Get
+            : HttpMethod.Post;
+        var relative = actionPath.TrimStart('/');
+        using var request = CreateRequest(httpMethod, module, relative, correlationId);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
     private async Task<IReadOnlyList<T>> GetListAsync<T>(
         ModuleRegistration module,
         string relativePath,

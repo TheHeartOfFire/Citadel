@@ -146,5 +146,11 @@ public sealed class HubServerApiTests : IClassFixture<HubServerApiTests.TestFact
 
         public Task<bool> PublishEventAsync(ModuleRegistration module, CitadelEventEnvelope envelope, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
+
+        public Task<SidebarPanelDto?> GetSidebarPanelAsync(ModuleRegistration module, string correlationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<SidebarPanelDto?>(null);
+
+        public Task<bool> InvokeSidebarActionAsync(ModuleRegistration module, string method, string actionPath, string correlationId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 }

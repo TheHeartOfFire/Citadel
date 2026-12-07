@@ -151,4 +151,25 @@ public class ContractSerializationTests
 
         act.Should().Throw<ArgumentNullException>();
     }
+
+    [Fact]
+    public void SidebarPanelDto_ShouldRoundTrip_WithWidgetKinds()
+    {
+        var panel = new SidebarPanelDto(
+            ModuleId: "planner",
+            Title: "Citadel Planner",
+            Widgets:
+            [
+                new SidebarWidgetDto("h1", SidebarWidgetKind.Heading, "Project Focus"),
+                new SidebarWidgetDto("m1", SidebarWidgetKind.Metric, "Tasks Done Today", "3"),
+                new SidebarWidgetDto("b1", SidebarWidgetKind.ActionButton, "Rotate Focus", ActionMethod: "POST", ActionPath: "/citadel/projects/p1/focus"),
+                new SidebarWidgetDto("t1", SidebarWidgetKind.ToggleItem, "Pay Electric Bill", ActionMethod: "POST", ActionPath: "/citadel/tasks/t1/toggle", IsChecked: false)
+            ]);
+
+        var json = JsonSerializer.Serialize(panel, CitadelJsonOptions.Default);
+        json.Should().Contain("\"kind\":\"ActionButton\"");
+
+        var deserialized = JsonSerializer.Deserialize<SidebarPanelDto>(json, CitadelJsonOptions.Default);
+        deserialized.Should().BeEquivalentTo(panel);
+    }
 }

@@ -211,6 +211,65 @@ app.MapPost("/api/planner/habits", async (CreateHabitRequest req, PlannerService
 app.MapGet("/citadel/sidebar", async (PlannerService planner, CancellationToken ct) =>
     Results.Content(await RenderPlannerHtmlAsync(planner, compact: true, ct), "text/html"));
 
+app.MapGet("/citadel/sidebar/ui", async (PlannerService planner, CancellationToken ct) =>
+{
+    var now = DateTimeOffset.UtcNow;
+    var metrics = await planner.GetMetricCardsAsync(ct);
+    var focus = await planner.GetProjectFocusAsync(now, ct);
+    var radar = RadarFilter.GetActiveRadar(await planner.GetAllTasksAsync(ct), now);
+    var habits = await planner.GetHabitsAsync(ct);
+
+    var widgets = new List<SidebarWidgetDto>();
+
+    foreach (var m in metrics)
+    {
+        widgets.Add(new SidebarWidgetDto(m.Id, SidebarWidgetKind.Metric, m.Label, m.Value));
+    }
+
+    if (focus.ActiveProject is not null)
+    {
+        widgets.Add(new SidebarWidgetDto("h-focus", SidebarWidgetKind.Heading, "Project Focus"));
+        widgets.Add(new SidebarWidgetDto(
+            $"focus-{focus.ActiveProject.Id}",
+            SidebarWidgetKind.ActionButton,
+            $"Rotate: {focus.ActiveProject.Name}",
+            ActionMethod: "POST",
+            ActionPath: $"/citadel/projects/{focus.ActiveProject.Id}/focus"));
+    }
+
+    if (radar.Count > 0)
+    {
+        widgets.Add(new SidebarWidgetDto("h-radar", SidebarWidgetKind.Heading, $"On Radar ({radar.Count})"));
+        foreach (var t in radar.Take(6))
+        {
+            widgets.Add(new SidebarWidgetDto(
+                $"task-{t.Id}",
+                SidebarWidgetKind.ToggleItem,
+                t.Title,
+                Value: t.SkillName is not null ? $"+{t.SkillName}" : t.Priority.ToString(),
+                ActionMethod: "POST",
+                ActionPath: $"/citadel/tasks/{t.Id}/toggle",
+                IsChecked: t.IsCompleted));
+        }
+    }
+
+    if (habits.Count > 0)
+    {
+        widgets.Add(new SidebarWidgetDto("h-habits", SidebarWidgetKind.Heading, "Daily Habits"));
+        foreach (var h in habits.Take(4))
+        {
+            widgets.Add(new SidebarWidgetDto(
+                $"hab-{h.Id}",
+                SidebarWidgetKind.ActionButton,
+                $"Check In: {h.Title} ({h.CurrentStreak}d)",
+                ActionMethod: "POST",
+                ActionPath: $"/citadel/habits/{h.Id}/checkin"));
+        }
+    }
+
+    return Results.Ok(new SidebarPanelDto(PlannerService.ModuleId, "Citadel Planner", widgets));
+});
+
 app.MapPost("/ui/add", async (HttpRequest req, PlannerService planner, CancellationToken ct) =>
 {
     var form = await req.ReadFormAsync(ct);

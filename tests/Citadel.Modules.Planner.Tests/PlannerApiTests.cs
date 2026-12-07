@@ -53,6 +53,11 @@ public sealed class PlannerApiTests : IClassFixture<PlannerApiTests.TestFactory>
         var sidebarResp = await _client.GetAsync("/citadel/sidebar");
         sidebarResp.StatusCode.Should().Be(HttpStatusCode.OK);
         (await sidebarResp.Content.ReadAsStringAsync()).Should().Contain("Citadel Planner");
+
+        var nativeSidebar = await _client.GetFromJsonAsync<SidebarPanelDto>("/citadel/sidebar/ui", CitadelJsonOptions.Default);
+        nativeSidebar.Should().NotBeNull();
+        nativeSidebar!.ModuleId.Should().Be("planner");
+        nativeSidebar.Widgets.Should().Contain(w => w.Kind == SidebarWidgetKind.Metric);
     }
 
     [Fact]

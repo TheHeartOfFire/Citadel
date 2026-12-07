@@ -185,28 +185,39 @@
           <Button Content="Open Sidebar"
                   Command="{Binding OpenSidebarInBrowserCommand}" />
         </StackPanel>
-        <ItemsControl ItemsSource="{Binding SelectedSidebarMetrics}">
+        <ItemsControl ItemsSource="{Binding SidebarWidgets}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Border Background="{DynamicResource CitadelSurfaceElevated}"
-                      CornerRadius="6"
-                      Padding="8"
-                      Margin="0,0,0,6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
-                  <TextBlock Text="{Binding Value}" FontWeight="Bold" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <ItemsControl ItemsSource="{Binding SelectedSidebarTasks}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <CheckBox Content="{Binding Title}"
-                        IsChecked="{Binding IsCompleted, Mode=OneWay}"
-                        Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).ToggleTaskCommand}"
-                        CommandParameter="{Binding}" />
+              <StackPanel Margin="0,0,0,6">
+                <TextBlock Text="{Binding Label}"
+                           IsVisible="{Binding IsHeading}"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource CitadelAccentGlow}"
+                           Margin="0,6,0,2" />
+                <TextBlock Text="{Binding Label}"
+                           IsVisible="{Binding IsText}"
+                           Foreground="{DynamicResource CitadelTextSecondary}"
+                           TextWrapping="Wrap" />
+                <Border IsVisible="{Binding IsMetric}"
+                        Background="{DynamicResource CitadelSurfaceElevated}"
+                        CornerRadius="6"
+                        Padding="8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
+                    <TextBlock Text="{Binding Value}" FontWeight="Bold" />
+                  </StackPanel>
+                </Border>
+                <Button Content="{Binding Label}"
+                        IsVisible="{Binding IsActionButton}"
+                        Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).InvokeSidebarWidgetCommand}"
+                        CommandParameter="{Binding}"
+                        HorizontalAlignment="Stretch" />
+                <CheckBox Content="{Binding Label}"
+                          IsVisible="{Binding IsToggleItem}"
+                          IsChecked="{Binding IsChecked, Mode=OneWay}"
+                          Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).InvokeSidebarWidgetCommand}"
+                          CommandParameter="{Binding}" />
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

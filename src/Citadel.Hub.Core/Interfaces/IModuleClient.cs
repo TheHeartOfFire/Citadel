@@ -54,4 +54,18 @@ public interface IModuleClient
         ModuleRegistration module,
         CitadelEventEnvelope envelope,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Queries <c>GET /citadel/sidebar/ui</c> for native declarative sidebar widgets, or <c>null</c> if unsupported.</summary>
+    Task<SidebarPanelDto?> GetSidebarPanelAsync(
+        ModuleRegistration module,
+        string correlationId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Invokes an action endpoint declared by a <see cref="SidebarWidgetDto"/>.</summary>
+    Task<bool> InvokeSidebarActionAsync(
+        ModuleRegistration module,
+        string method,
+        string actionPath,
+        string correlationId,
+        CancellationToken cancellationToken = default);
 }

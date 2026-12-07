@@ -26,6 +26,7 @@ public partial class CommandCenterViewModel : ObservableObject
     private readonly IThemeEngine _themeEngine;
     private readonly ILocalizationService _localization;
     private readonly LocalModuleDiscoveryService? _discoveryService;
+    private readonly IModuleClient? _moduleClient;
 
     private NorthStarProfile _profile = NorthStarProfile.CreateDefault();
 
@@ -69,7 +70,8 @@ public partial class CommandCenterViewModel : ObservableObject
         IIngestRouter ingestRouter,
         IThemeEngine themeEngine,
         ILocalizationService localization,
-        LocalModuleDiscoveryService? discoveryService = null)
+        LocalModuleDiscoveryService? discoveryService = null,
+        IModuleClient? moduleClient = null)
     {
         _northStarStore = northStarStore ?? throw new ArgumentNullException(nameof(northStarStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -78,6 +80,7 @@ public partial class CommandCenterViewModel : ObservableObject
         _themeEngine = themeEngine ?? throw new ArgumentNullException(nameof(themeEngine));
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         _discoveryService = discoveryService;
+        _moduleClient = moduleClient;
 
         _selectedTheme = _themeEngine.CurrentTheme;
         _selectedCulture = _localization.CurrentCulture;
@@ -111,6 +114,9 @@ public partial class CommandCenterViewModel : ObservableObject
 
     /// <summary>Metrics belonging to <see cref="SelectedSidebarModule"/>.</summary>
     public ObservableCollection<MetricCardDto> SelectedSidebarMetrics { get; } = [];
+
+    /// <summary>Native declarative widgets loaded from <c>GET /citadel/sidebar/ui</c>.</summary>
+    public ObservableCollection<SidebarWidgetViewModel> SidebarWidgets { get; } = [];
 
     /// <summary>Identifiers of enabled modules supporting <c>Ingest</c>.</summary>
     public ObservableCollection<string> IngestModuleIds { get; } = [];
@@ -277,6 +283,26 @@ public partial class CommandCenterViewModel : ObservableObject
         }
     }
 
+    /// <summary>Invokes an action declared by a native <see cref="SidebarWidgetViewModel"/>.</summary>
+    [RelayCommand]
+    private async Task InvokeSidebarWidgetAsync(SidebarWidgetViewModel? widget, CancellationToken cancellationToken)
+    {
+        if (widget is null || SelectedSidebarModule is null || _moduleClient is null || string.IsNullOrWhiteSpace(widget.Dto.ActionPath))
+        {
+            return;
+        }
+
+        var method = string.IsNullOrWhiteSpace(widget.Dto.ActionMethod) ? "POST" : widget.Dto.ActionMethod;
+        await _moduleClient.InvokeSidebarActionAsync(
+            SelectedSidebarModule,
+            method,
+            widget.Dto.ActionPath,
+            Guid.NewGuid().ToString("N"),
+            cancellationToken);
+
+        await LoadAsync(cancellationToken);
+    }
+
     /// <summary>Routes quick-capture text to the selected ingest-capable module.</summary>
     [RelayCommand]
     private async Task SubmitQuickCaptureAsync(CancellationToken cancellationToken)
@@ -306,6 +332,7 @@ public partial class CommandCenterViewModel : ObservableObject
             SelectedSidebarUri = null;
             SelectedSidebarTasks.Clear();
             SelectedSidebarMetrics.Clear();
+            SidebarWidgets.Clear();
             return;
         }
 
@@ -316,6 +343,32 @@ public partial class CommandCenterViewModel : ObservableObject
 
         ReplaceItems(SelectedSidebarTasks, Tasks.Where(t => t.ModuleId == SelectedSidebarModule.ModuleId));
         ReplaceItems(SelectedSidebarMetrics, Metrics.Where(m => m.ModuleId == SelectedSidebarModule.ModuleId));
+        _ = LoadNativeSidebarWidgetsAsync(SelectedSidebarModule);
+    }
+
+    private async Task LoadNativeSidebarWidgetsAsync(ModuleRegistration module)
+    {
+        if (_moduleClient is null)
+        {
+            SidebarWidgets.Clear();
+            return;
+        }
+
+        try
+        {
+            var panel = await _moduleClient.GetSidebarPanelAsync(module, Guid.NewGuid().ToString("N"));
+            if (panel is null)
+            {
+                SidebarWidgets.Clear();
+                return;
+            }
+
+            ReplaceItems(SidebarWidgets, panel.Widgets.Select(w => new SidebarWidgetViewModel(w)));
+        }
+        catch
+        {
+            SidebarWidgets.Clear();
+        }
     }
 
     private static void LaunchExternalUrl(string url) =>
