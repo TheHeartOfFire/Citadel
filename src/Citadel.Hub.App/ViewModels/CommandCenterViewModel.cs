@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using Citadel.Contracts.Enums;
 using Citadel.Contracts.Models;
@@ -39,6 +40,15 @@ public partial class CommandCenterViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _hasModules;
+
+    [ObservableProperty]
+    private bool _hasSidebarModules;
+
+    [ObservableProperty]
+    private ModuleRegistration? _selectedSidebarModule;
+
+    [ObservableProperty]
+    private string? _selectedSidebarUri;
 
     [ObservableProperty]
     private string? _statusMessage;
@@ -93,6 +103,15 @@ public partial class CommandCenterViewModel : ObservableObject
     /// <summary>Registered Citadel modules.</summary>
     public ObservableCollection<ModuleRegistration> Modules { get; } = [];
 
+    /// <summary>Enabled modules advertising a <see cref="ModuleManifest.SidebarUrl"/>.</summary>
+    public ObservableCollection<ModuleRegistration> SidebarModules { get; } = [];
+
+    /// <summary>Tasks belonging to <see cref="SelectedSidebarModule"/>.</summary>
+    public ObservableCollection<CompiledTaskDto> SelectedSidebarTasks { get; } = [];
+
+    /// <summary>Metrics belonging to <see cref="SelectedSidebarModule"/>.</summary>
+    public ObservableCollection<MetricCardDto> SelectedSidebarMetrics { get; } = [];
+
     /// <summary>Identifiers of enabled modules supporting <c>Ingest</c>.</summary>
     public ObservableCollection<string> IngestModuleIds { get; } = [];
 
@@ -142,6 +161,9 @@ public partial class CommandCenterViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedSidebarModuleChanged(ModuleRegistration? value) =>
+        RefreshSidebarSelection();
+
     /// <summary>Loads the North Star profile, registered modules, and all aggregated projections.</summary>
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -186,6 +208,15 @@ public partial class CommandCenterViewModel : ObservableObject
             .Distinct()
             .ToArray();
         ReplaceItems(Failures, failures);
+
+        var sidebarCandidates = modules
+            .Where(m => m.IsEnabled && !string.IsNullOrWhiteSpace(m.Manifest.SidebarUrl))
+            .ToArray();
+        ReplaceItems(SidebarModules, sidebarCandidates);
+        HasSidebarModules = sidebarCandidates.Length > 0;
+        SelectedSidebarModule = sidebarCandidates.FirstOrDefault(m => m.ModuleId == SelectedSidebarModule?.ModuleId)
+            ?? sidebarCandidates.FirstOrDefault();
+        RefreshSidebarSelection();
     }
 
     /// <summary>Saves the user's current Daily Focus to the North Star store.</summary>
@@ -217,6 +248,33 @@ public partial class CommandCenterViewModel : ObservableObject
         {
             Tasks[index] = updated;
         }
+
+        RefreshSidebarSelection();
+    }
+
+    /// <summary>Opens the selected sidebar module's full UI (<c>LaunchUrl</c>).</summary>
+    [RelayCommand]
+    private void OpenFullModule()
+    {
+        if (SelectedSidebarModule is null)
+        {
+            return;
+        }
+
+        var url = string.IsNullOrWhiteSpace(SelectedSidebarModule.Manifest.LaunchUrl)
+            ? SelectedSidebarModule.BaseAddress.ToString()
+            : SelectedSidebarModule.Manifest.LaunchUrl;
+        LaunchExternalUrl(url);
+    }
+
+    /// <summary>Opens the selected module's compact <c>SidebarUrl</c> in the browser.</summary>
+    [RelayCommand]
+    private void OpenSidebarInBrowser()
+    {
+        if (!string.IsNullOrWhiteSpace(SelectedSidebarUri))
+        {
+            LaunchExternalUrl(SelectedSidebarUri);
+        }
     }
 
     /// <summary>Routes quick-capture text to the selected ingest-capable module.</summary>
@@ -240,6 +298,28 @@ public partial class CommandCenterViewModel : ObservableObject
             StatusMessage = result.FailureReason;
         }
     }
+
+    private void RefreshSidebarSelection()
+    {
+        if (SelectedSidebarModule is null)
+        {
+            SelectedSidebarUri = null;
+            SelectedSidebarTasks.Clear();
+            SelectedSidebarMetrics.Clear();
+            return;
+        }
+
+        var raw = SelectedSidebarModule.Manifest.SidebarUrl;
+        SelectedSidebarUri = string.IsNullOrWhiteSpace(raw)
+            ? null
+            : new Uri(SelectedSidebarModule.BaseAddress, raw).ToString();
+
+        ReplaceItems(SelectedSidebarTasks, Tasks.Where(t => t.ModuleId == SelectedSidebarModule.ModuleId));
+        ReplaceItems(SelectedSidebarMetrics, Metrics.Where(m => m.ModuleId == SelectedSidebarModule.ModuleId));
+    }
+
+    private static void LaunchExternalUrl(string url) =>
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
     private void NotifyLocalizedPropertiesChanged()
     {

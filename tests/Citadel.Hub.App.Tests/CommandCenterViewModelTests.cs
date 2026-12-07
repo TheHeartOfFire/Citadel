@@ -103,6 +103,45 @@ public class CommandCenterViewModelTests
         window.Close();
     }
 
+    [Fact]
+    public async Task LoadCommand_ShouldPopulateSidebarModulesAndResolveSidebarUri()
+    {
+        var store = new InMemoryNorthStarStore();
+        var registry = new ModuleRegistry();
+        await registry.RegisterAsync(
+            new Uri("http://localhost:55481"),
+            new ModuleManifest(
+                "planner",
+                "Citadel Planner",
+                "0.1.0",
+                "Planner",
+                "http://localhost:55481",
+                [ModuleCapability.Tasks, ModuleCapability.Metrics],
+                SidebarUrl: "/citadel/sidebar"),
+            TestContext.Current.CancellationToken);
+
+        var client = new StubClient
+        {
+            Tasks = [new CompiledTaskDto("p1", "planner", "Test Sidebar Task", false)]
+        };
+
+        var vm = new CommandCenterViewModel(
+            store,
+            registry,
+            new HubAggregator(registry, client),
+            new IngestRouter(registry, client),
+            new ThemeEngine(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))),
+            new ResxLocalizationService());
+
+        await vm.LoadCommand.ExecuteAsync(null);
+
+        vm.SidebarModules.Should().ContainSingle(m => m.ModuleId == "planner");
+        vm.SelectedSidebarModule.Should().NotBeNull();
+        vm.SelectedSidebarModule!.ModuleId.Should().Be("planner");
+        vm.SelectedSidebarUri.Should().Be("http://localhost:55481/citadel/sidebar");
+        vm.SelectedSidebarTasks.Should().ContainSingle(t => t.Id == "p1");
+    }
+
     private sealed class InMemoryNorthStarStore : INorthStarStore
     {
         private NorthStarProfile _profile = NorthStarProfile.CreateDefault("Heartfire");

@@ -8,8 +8,9 @@
         Height="760"
         Background="{DynamicResource CitadelSurfacePrimary}"
         Foreground="{DynamicResource CitadelTextPrimary}">
-  <ScrollViewer Padding="24">
-    <StackPanel Spacing="20">
+  <Grid ColumnDefinitions="*,Auto" Margin="24" ColumnSpacing="20">
+    <ScrollViewer>
+      <StackPanel Spacing="20">
       <!-- Header -->
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
         <TextBlock Text="{Binding AppTitle}"
@@ -153,4 +154,63 @@
       </Grid>
     </StackPanel>
   </ScrollViewer>
+
+    <!-- Module Quick-View Side Panel -->
+    <Border Grid.Column="1"
+            Width="340"
+            IsVisible="{Binding HasSidebarModules}"
+            Background="{DynamicResource CitadelSurfaceSecondary}"
+            BorderBrush="{DynamicResource CitadelBorderSubtle}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource CitadelCornerRadius}"
+            Padding="16">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Module Quick View"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource CitadelAccentGlow}" />
+        <ComboBox ItemsSource="{Binding SidebarModules}"
+                  SelectedItem="{Binding SelectedSidebarModule}"
+                  DisplayMemberBinding="{Binding Manifest.Name}"
+                  HorizontalAlignment="Stretch" />
+        <TextBlock Text="{Binding SelectedSidebarUri}"
+                   FontSize="11"
+                   Foreground="{DynamicResource CitadelTextSecondary}"
+                   TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Open Full Module"
+                  Command="{Binding OpenFullModuleCommand}"
+                  Background="{DynamicResource CitadelAccentPrimary}"
+                  Foreground="{DynamicResource CitadelTextPrimary}" />
+          <Button Content="Open Sidebar"
+                  Command="{Binding OpenSidebarInBrowserCommand}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding SelectedSidebarMetrics}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Background="{DynamicResource CitadelSurfaceElevated}"
+                      CornerRadius="6"
+                      Padding="8"
+                      Margin="0,0,0,6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
+                  <TextBlock Text="{Binding Value}" FontWeight="Bold" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding SelectedSidebarTasks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <CheckBox Content="{Binding Title}"
+                        IsChecked="{Binding IsCompleted, Mode=OneWay}"
+                        Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).ToggleTaskCommand}"
+                        CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </Grid>
 </Window>
