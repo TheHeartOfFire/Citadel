@@ -1,0 +1,289 @@
+let activeDate = new Date().toISOString().slice(0, 10);
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+document.getElementById('prevDayBtn').addEventListener('click', () => shiftDay(-1));
+document.getElementById('nextDayBtn').addEventListener('click', () => shiftDay(1));
+document.getElementById('todayBtn').addEventListener('click', () => {
+  activeDate = new Date().toISOString().slice(0, 10);
+  refresh();
+});
+
+function shiftDay(days) {
+  const d = new Date(`${activeDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  activeDate = d.toISOString().slice(0, 10);
+  refresh();
+}
+
+document.getElementById('blockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = document.getElementById('blockTitle').value.trim();
+  const time = document.getElementById('blockStart').value || '09:00';
+  const duration = parseInt(document.getElementById('blockDuration').value || '60', 10);
+  const bandwidth = document.getElementById('blockBandwidth').value;
+  if (!title) return;
+
+  const start = new Date(`${activeDate}T${time}:00Z`);
+  const end = new Date(start.getTime() + duration * 60000);
+  await createBlock(title, start.toISOString(), end.toISOString(), bandwidth, null);
+  document.getElementById('blockTitle').value = '';
+  await refresh();
+});
+
+document.getElementById('taskForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const rawText = document.getElementById('taskInput').value.trim();
+  if (!rawText) return;
+  await fetch('/citadel/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rawText, targetModuleId: 'planner' })
+  });
+  document.getElementById('taskInput').value = '';
+  await refresh();
+});
+
+document.getElementById('habitForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = document.getElementById('habitTitle').value.trim();
+  const skillName = document.getElementById('habitSkill').value.trim().replace(/^\+/, '') || null;
+  if (!title) return;
+  await fetch('/api/planner/habits', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, skillName })
+  });
+  document.getElementById('habitTitle').value = '';
+  document.getElementById('habitSkill').value = '';
+  await refresh();
+});
+
+document.getElementById('projectForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = document.getElementById('projectName').value.trim();
+  const deadline = document.getElementById('projectDeadline').value;
+  if (!name) return;
+  await fetch('/api/planner/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name,
+      rotationOrder: 1,
+      hardDeadlineUtc: deadline ? `${deadline}T23:59:00Z` : null
+    })
+  });
+  document.getElementById('projectName').value = '';
+  document.getElementById('projectDeadline').value = '';
+  await refresh();
+});
+
+async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId) {
+  await fetch('/api/planner/blocks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, startUtc, endUtc, bandwidth, linkedTaskId })
+  });
+}
+
+async function deleteBlock(id) {
+  await fetch(`/api/planner/blocks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await refresh();
+}
+
+async function toggleTask(id) {
+  const backdate = document.getElementById('backdateInput').value;
+  const query = backdate ? `?completedAtUtc=${encodeURIComponent(`${backdate}T12:00:00Z`)}` : '';
+  await fetch(`/citadel/tasks/${encodeURIComponent(id)}/toggle${query}`, { method: 'POST' });
+  await refresh();
+}
+
+async function checkInHabit(id) {
+  await fetch(`/citadel/habits/${encodeURIComponent(id)}/checkin`, { method: 'POST' });
+  await refresh();
+}
+
+async function rotateProject(id) {
+  await fetch(`/citadel/projects/${encodeURIComponent(id)}/focus`, { method: 'POST' });
+  await refresh();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text ?? '';
+  return div.innerHTML;
+}
+
+function renderTimeline(blocks) {
+  const grid = document.getElementById('timelineGrid');
+  grid.innerHTML = '';
+
+  for (let hour = 6; hour <= 22; hour++) {
+    const row = document.createElement('div');
+    row.className = 'hour-row';
+
+    const label = document.createElement('div');
+    label.className = 'hour-label';
+    label.textContent = `${String(hour).padStart(2, '0')}:00`;
+
+    const slot = document.createElement('div');
+    slot.className = 'hour-slot';
+    slot.dataset.hour = String(hour);
+
+    slot.addEventListener('click', e => {
+      if (e.target.closest('.block-card')) return;
+      document.getElementById('blockStart').value = `${String(hour).padStart(2, '0')}:00`;
+      document.getElementById('blockTitle').focus();
+    });
+
+    slot.addEventListener('dragover', e => {
+      e.preventDefault();
+      slot.classList.add('drag-over');
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+    slot.addEventListener('drop', async e => {
+      e.preventDefault();
+      slot.classList.remove('drag-over');
+      const raw = e.dataTransfer.getData('application/json');
+      if (!raw) return;
+      const task = JSON.parse(raw);
+      const start = new Date(`${activeDate}T${String(hour).padStart(2, '0')}:00:00Z`);
+      const end = new Date(start.getTime() + 60 * 60000);
+      await createBlock(task.title, start.toISOString(), end.toISOString(), 'Focused', task.id);
+      await refresh();
+    });
+
+    const hourBlocks = blocks.filter(b => new Date(b.startUtc).getUTCHours() === hour);
+    hourBlocks.forEach(b => {
+      const card = document.createElement('div');
+      const mode = (b.bandwidth || 'Focused').toLowerCase();
+      card.className = `block-card ${mode}`;
+      const startStr = new Date(b.startUtc).toISOString().slice(11, 16);
+      const endStr = new Date(b.endUtc).toISOString().slice(11, 16);
+      card.innerHTML = `
+        <div>
+          <strong>${escapeHtml(b.title)}</strong>
+          <div class="block-meta">${startStr}–${endStr} · ${escapeHtml(b.bandwidth)}</div>
+        </div>
+        <button class="btn-ghost" title="Remove block">&times;</button>
+      `;
+      card.querySelector('button').addEventListener('click', () => deleteBlock(b.id));
+      slot.appendChild(card);
+    });
+
+    row.appendChild(label);
+    row.appendChild(slot);
+    grid.appendChild(row);
+  }
+}
+
+function renderTasks(containerId, tasks) {
+  const ul = document.getElementById(containerId);
+  ul.innerHTML = '';
+  tasks.forEach(t => {
+    const li = document.createElement('li');
+    li.className = 'task-item';
+    li.draggable = true;
+    li.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('application/json', JSON.stringify(t));
+    });
+
+    const skillBadge = t.skillName ? ` · +${escapeHtml(t.skillName)}` : '';
+    li.innerHTML = `
+      <div>
+        <div class="task-title">${escapeHtml(t.title)}</div>
+        <div class="task-sub">${escapeHtml(t.priority)}${skillBadge}</div>
+      </div>
+      <button class="btn-ghost">Done</button>
+    `;
+    li.querySelector('button').addEventListener('click', () => toggleTask(t.id));
+    ul.appendChild(li);
+  });
+}
+
+async function refresh() {
+  document.getElementById('activeDateLabel').textContent = activeDate;
+  const resp = await fetch(`/api/planner/dashboard?date=${encodeURIComponent(activeDate)}`);
+  const data = await resp.json();
+
+  document.getElementById('metricsStrip').innerHTML = (data.metrics || []).map(m => `
+    <div class="metric-card">
+      <div class="metric-label">${escapeHtml(m.label)}</div>
+      <div class="metric-val">${escapeHtml(m.value)}<span class="metric-unit">${escapeHtml(m.unit || '')}</span></div>
+    </div>
+  `).join('');
+
+  renderTimeline(data.blocks || []);
+
+  const fruit = data.lowHangingFruit || [];
+  const focused = (data.radarTasks || []).filter(t => t.impact !== 'LowImpact');
+  document.getElementById('fruitCount').textContent = String(fruit.length);
+  document.getElementById('focusedCount').textContent = String(focused.length);
+  renderTasks('fruitList', fruit);
+  renderTasks('focusedList', focused);
+
+  // RPG Skills (basic rendering here; dedicated RPG view next!)
+  const skills = data.skills || [];
+  document.getElementById('skillsGrid').innerHTML = skills.length === 0
+    ? '<p class="hint">Complete a task or habit with +Skill to earn your first XP!</p>'
+    : skills.map(s => {
+        const nextLevelXp = Math.pow(s.level, 2) * 50;
+        const prevLevelXp = Math.pow(s.level - 1, 2) * 50;
+        const pct = Math.min(100, Math.round(((s.totalXp - prevLevelXp) / Math.max(1, nextLevelXp - prevLevelXp)) * 100));
+        return `
+          <div class="skill-card">
+            <div class="row"><strong>${escapeHtml(s.name)}</strong><span class="badge">Lv ${s.level}</span></div>
+            <div class="task-sub">${s.totalXp} XP</div>
+            <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+
+  const habitsUl = document.getElementById('habitsList');
+  habitsUl.innerHTML = '';
+  (data.habits || []).forEach(h => {
+    const li = document.createElement('li');
+    li.className = 'task-item';
+    li.innerHTML = `
+      <div>
+        <div class="task-title">${escapeHtml(h.title)}</div>
+        <div class="task-sub">${h.currentStreak}d streak · Best: ${h.bestStreak}d</div>
+      </div>
+      <button class="btn-ghost">Check In</button>
+    `;
+    li.querySelector('button').addEventListener('click', () => checkInHabit(h.id));
+    habitsUl.appendChild(li);
+  });
+
+  const focus = data.projectFocus || {};
+  const focusBanner = document.getElementById('projectFocusCard');
+  if (focus.activeProject) {
+    focusBanner.innerHTML = `
+      <div>
+        <div class="metric-label">Current Focus ${focus.isDeadlineOverride ? '· DEADLINE OVERRIDE' : ''}</div>
+        <strong>${escapeHtml(focus.activeProject.name)}</strong>
+      </div>
+      <button class="btn-ghost" id="rotateFocusBtn">Rotate Focus</button>
+    `;
+    document.getElementById('rotateFocusBtn').addEventListener('click', () => rotateProject(focus.activeProject.id));
+  } else {
+    focusBanner.innerHTML = '<span class="hint">No projects in rotation yet.</span>';
+  }
+
+  document.getElementById('projectsList').innerHTML = (focus.rankedProjects || []).map(p => `
+    <li class="task-item">
+      <div>
+        <div class="task-title">${escapeHtml(p.name)}</div>
+        <div class="task-sub">${p.hardDeadlineUtc ? `Deadline: ${p.hardDeadlineUtc.slice(0, 10)}` : 'No hard deadline'}</div>
+      </div>
+    </li>
+  `).join('');
+}
+
+refresh();

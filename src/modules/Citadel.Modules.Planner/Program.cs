@@ -41,6 +41,9 @@ using (var scope = app.Services.CreateScope())
         """);
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseCitadelSpoke(new ModuleManifest(
     Id: PlannerService.ModuleId,
     Name: "Citadel Planner",
@@ -141,8 +144,49 @@ app.MapPost("/citadel/habits/{id}/checkin", async (string id, PlannerService pla
     return updated is null ? Results.NotFound() : Results.Ok(updated);
 });
 
-app.MapGet("/", async (PlannerService planner, CancellationToken ct) =>
-    Results.Content(await RenderPlannerHtmlAsync(planner, compact: false, ct), "text/html"));
+app.MapGet("/api/planner/dashboard", async (DateOnly? date, PlannerService planner, CancellationToken ct) =>
+{
+    var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var dayStart = new DateTimeOffset(targetDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+    var dayEnd = dayStart.AddDays(1);
+    var now = DateTimeOffset.UtcNow;
+
+    var allTasks = await planner.GetAllTasksAsync(ct);
+    var radar = RadarFilter.GetActiveRadar(allTasks, now);
+    var lowHangingFruit = RadarFilter.GetLowHangingFruit(allTasks, now);
+    var blocks = await planner.GetTimeBlocksAsync(dayStart, dayEnd, ct);
+    var metrics = await planner.GetMetricCardsAsync(ct);
+    var focus = await planner.GetProjectFocusAsync(now, ct);
+    var habits = await planner.GetHabitsAsync(ct);
+    var skills = await planner.GetSkillsAsync(ct);
+
+    return Results.Ok(new
+    {
+        Date = targetDate,
+        Metrics = metrics,
+        ProjectFocus = focus,
+        RadarTasks = radar,
+        LowHangingFruit = lowHangingFruit,
+        Blocks = blocks,
+        Habits = habits,
+        Skills = skills
+    });
+});
+
+app.MapPost("/api/planner/blocks", async (CreateTimeBlockRequest req, PlannerService planner, CancellationToken ct) =>
+{
+    var created = await planner.CreateTimeBlockAsync(req.Title, req.StartUtc, req.EndUtc, req.Bandwidth, req.LinkedTaskId, ct);
+    return Results.Created($"/api/planner/blocks/{created.Id}", created);
+});
+
+app.MapDelete("/api/planner/blocks/{id}", async (string id, PlannerService planner, CancellationToken ct) =>
+    await planner.DeleteTimeBlockAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+
+app.MapPost("/api/planner/projects", async (CreateProjectRequest req, PlannerService planner, CancellationToken ct) =>
+    Results.Created("/api/planner/projects", await planner.AddProjectAsync(req.Name, req.RotationOrder, req.HardDeadlineUtc, req.DeadlineLeadDays, ct)));
+
+app.MapPost("/api/planner/habits", async (CreateHabitRequest req, PlannerService planner, CancellationToken ct) =>
+    Results.Created("/api/planner/habits", await planner.CreateHabitAsync(req.Title, req.SkillName, ct)));
 
 app.MapGet("/citadel/sidebar", async (PlannerService planner, CancellationToken ct) =>
     Results.Content(await RenderPlannerHtmlAsync(planner, compact: true, ct), "text/html"));
@@ -337,3 +381,21 @@ static async Task<string> RenderPlannerHtmlAsync(PlannerService planner, bool co
 
 /// <summary>Entry point marker for integration testing.</summary>
 public partial class Program;
+
+/// <summary>Request payload for creating a scheduled time block.</summary>
+public sealed record CreateTimeBlockRequest(
+    string Title,
+    DateTimeOffset StartUtc,
+    DateTimeOffset EndUtc,
+    BandwidthMode Bandwidth = BandwidthMode.Focused,
+    string? LinkedTaskId = null);
+
+/// <summary>Request payload for adding a project to the focus rotation.</summary>
+public sealed record CreateProjectRequest(
+    string Name,
+    int RotationOrder = 1,
+    DateTimeOffset? HardDeadlineUtc = null,
+    int DeadlineLeadDays = 14);
+
+/// <summary>Request payload for creating a daily habit.</summary>
+public sealed record CreateHabitRequest(string Title, string? SkillName = null);

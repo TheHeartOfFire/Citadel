@@ -170,6 +170,30 @@ public sealed class PlannerService
         return new TimeBlock(entity.Id, entity.Title, entity.StartUtc, entity.EndUtc, entity.Bandwidth, entity.LinkedTaskId);
     }
 
+    /// <summary>Deletes a scheduled <see cref="TimeBlock"/> by ID.</summary>
+    public async Task<bool> DeleteTimeBlockAsync(string blockId, CancellationToken ct = default)
+    {
+        var entity = await _db.TimeBlocks.FirstOrDefaultAsync(b => b.Id == blockId, ct);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        _db.TimeBlocks.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Returns all tracked RPG <see cref="SkillProgress"/> records.</summary>
+    public async Task<IReadOnlyList<SkillProgress>> GetSkillsAsync(CancellationToken ct = default)
+    {
+        var entities = await _db.Skills.AsNoTracking().ToListAsync(ct);
+        return entities
+            .Select(s => new SkillProgress(s.Name, s.TotalXp))
+            .OrderByDescending(s => s.TotalXp)
+            .ToArray();
+    }
+
     /// <summary>Builds <see cref="MetricCardDto"/> telemetry cards for the Hub overview.</summary>
     public async Task<IReadOnlyList<MetricCardDto>> GetMetricCardsAsync(CancellationToken ct = default)
     {

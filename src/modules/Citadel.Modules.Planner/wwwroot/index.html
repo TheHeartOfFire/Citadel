@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Citadel Planner</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Citadel Planner</h1>
+        <span class="subtitle">Bandwidth-Aware Timeline &amp; Quest Log</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="calendar">Timeline &amp; Radar</button>
+        <button class="tab" data-tab="rpg">RPG &amp; Habits</button>
+        <button class="tab" data-tab="projects">Projects</button>
+      </nav>
+    </header>
+
+    <section class="metrics-strip" id="metricsStrip"></section>
+
+    <!-- TAB 1: TIMELINE & RADAR -->
+    <main id="tab-calendar" class="tab-panel active">
+      <div class="workspace-grid">
+        <!-- Left: Interactive Hour-by-Hour Calendar -->
+        <section class="panel calendar-panel">
+          <div class="panel-header">
+            <div class="day-nav">
+              <button class="btn-ghost" id="prevDayBtn" title="Previous day">&larr;</button>
+              <button class="btn-ghost" id="todayBtn">Today</button>
+              <button class="btn-ghost" id="nextDayBtn" title="Next day">&rarr;</button>
+              <span class="date-label" id="activeDateLabel"></span>
+            </div>
+            <div class="legend">
+              <span class="pill elastic">Elastic</span>
+              <span class="pill focused">Focused</span>
+              <span class="pill leisure">Leisure</span>
+            </div>
+          </div>
+
+          <form class="quick-block-form" id="blockForm">
+            <input type="text" id="blockTitle" placeholder="Schedule block (click an hour below or type here)..." required />
+            <input type="time" id="blockStart" value="09:00" />
+            <input type="number" id="blockDuration" value="60" min="15" max="720" step="15" title="Duration (minutes)" />
+            <select id="blockBandwidth">
+              <option value="Elastic">Elastic</option>
+              <option value="Focused" selected>Focused</option>
+              <option value="Leisure">Leisure</option>
+            </select>
+            <button type="submit" class="btn-primary">Schedule</button>
+          </form>
+
+          <div class="timeline-container" id="timelineGrid"></div>
+        </section>
+
+        <!-- Right: Low-Hanging Fruit & On-Radar Drawer -->
+        <aside class="panel radar-panel">
+          <div class="panel-header">
+            <h2>On My Radar</h2>
+            <span class="hint">Drag onto timeline or complete anytime</span>
+          </div>
+
+          <form class="quick-capture-form" id="taskForm">
+            <input type="text" id="taskInput" placeholder="Quick capture (!high @today +Skill #tag)..." required />
+            <button type="submit" class="btn-primary">Add</button>
+          </form>
+
+          <div class="backdate-row">
+            <label for="backdateInput">Optional completion date:</label>
+            <input type="date" id="backdateInput" />
+          </div>
+
+          <div class="drawer-section">
+            <h3>Low-Hanging Fruit <span class="badge" id="fruitCount">0</span></h3>
+            <ul class="task-list" id="fruitList"></ul>
+          </div>
+
+          <div class="drawer-section">
+            <h3>Focused &amp; Scheduled <span class="badge" id="focusedCount">0</span></h3>
+            <ul class="task-list" id="focusedList"></ul>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: RPG & HABITS -->
+    <main id="tab-rpg" class="tab-panel">
+      <div class="two-col">
+        <section class="panel">
+          <div class="panel-header"><h2>Skill Progression</h2></div>
+          <div id="skillsGrid" class="skills-grid"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><h2>Daily Habits</h2></div>
+          <form class="quick-capture-form" id="habitForm">
+            <input type="text" id="habitTitle" placeholder="New daily habit..." required />
+            <input type="text" id="habitSkill" placeholder="+Skill (optional)" class="small-input" />
+            <button type="submit" class="btn-primary">Add</button>
+          </form>
+          <ul class="task-list" id="habitsList"></ul>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: PROJECTS -->
+    <main id="tab-projects" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header"><h2>Anti-Burnout Project Rotation</h2></div>
+        <div id="projectFocusCard" class="focus-banner"></div>
+        <form class="quick-capture-form" id="projectForm">
+          <input type="text" id="projectName" placeholder="Project name..." required />
+          <input type="date" id="projectDeadline" title="Optional hard deadline" />
+          <button type="submit" class="btn-primary">Add Project</button>
+        </form>
+        <ul class="task-list" id="projectsList"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
