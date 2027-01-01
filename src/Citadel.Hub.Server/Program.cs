@@ -86,9 +86,8 @@ app.MapPut("/api/north-star", async (NorthStarProfile profile, INorthStarStore s
 app.MapGet("/api/modules", async (IModuleRegistry registry, CancellationToken ct) =>
     Results.Ok(await registry.GetAllAsync(ct)));
 
-app.MapGet("/api/pages", async (HttpContext ctx, IModuleRegistry registry, CancellationToken ct) =>
+app.MapGet("/api/pages", async (HttpContext ctx, IModuleRegistry registry, HttpClient http, CancellationToken ct) =>
 {
-    var registered = await registry.GetAllAsync(ct);
     var discoveryDir = Path.Combine(appDataDir, "discovery");
     var liveUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -106,7 +105,8 @@ app.MapGet("/api/pages", async (HttpContext ctx, IModuleRegistry registry, Cance
                     var url = urlProp.GetString();
                     if (!string.IsNullOrWhiteSpace(id) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
                     {
-                        liveUrls[id] = uri.GetLeftPart(UriPartial.Authority);
+                        var baseAuthority = uri.GetLeftPart(UriPartial.Authority);
+                        liveUrls[id] = baseAuthority;
                     }
                 }
             }
@@ -114,6 +114,34 @@ app.MapGet("/api/pages", async (HttpContext ctx, IModuleRegistry registry, Cance
             {
                 // Ignore malformed or concurrently rewritten heartbeat files.
             }
+        }
+    }
+
+    var registered = (await registry.GetAllAsync(ct)).ToList();
+    var registeredIds = registered.Select(r => r.ModuleId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    foreach (var (id, baseAuthority) in liveUrls)
+    {
+        if (registeredIds.Contains(id))
+        {
+            continue;
+        }
+
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(2));
+            var manifest = await http.GetFromJsonAsync<ModuleManifest>($"{baseAuthority}/citadel/manifest", CitadelJsonOptions.Default, cts.Token);
+            if (manifest is not null)
+            {
+                var reg = await registry.RegisterAsync(new Uri(baseAuthority), manifest, ct);
+                registered.Add(reg);
+                registeredIds.Add(id);
+            }
+        }
+        catch
+        {
+            // Ignore unreachable or starting spokes.
         }
     }
 

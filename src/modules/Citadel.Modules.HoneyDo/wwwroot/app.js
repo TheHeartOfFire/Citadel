@@ -27,7 +27,7 @@ document.getElementById('syncPlannerBtn').addEventListener('click', async e => {
   const btn = e.target;
   btn.disabled = true;
   btn.textContent = 'Syncing...';
-  const r = await fetch('/api/honeydo/sync-planner', { method: 'POST' });
+  const r = await fetch('api/honeydo/sync-planner', { method: 'POST' });
   if (r.ok) {
     const res = await r.json();
     btn.textContent = `Synced (${res.syncedChores ?? 0})!`;
@@ -48,7 +48,7 @@ document.getElementById('choreForm').addEventListener('submit', async e => {
   const isLowImpact = document.getElementById('choreLowImpact').checked;
   if (!title) return;
 
-  const url = editingId ? `/api/honeydo/chores/${encodeURIComponent(editingId)}` : '/api/honeydo/chores';
+  const url = editingId ? `api/honeydo/chores/${encodeURIComponent(editingId)}` : 'api/honeydo/chores';
   const method = editingId ? 'PUT' : 'POST';
 
   await fetch(url, {
@@ -62,7 +62,7 @@ document.getElementById('choreForm').addEventListener('submit', async e => {
 });
 
 async function refresh() {
-  const resp = await fetch('/api/honeydo/dashboard');
+  const resp = await fetch('api/honeydo/dashboard');
   const data = await resp.json();
 
   document.getElementById('metricsStrip').innerHTML = (data.metrics || []).map(m => `
@@ -115,7 +115,7 @@ async function refresh() {
     `;
 
     li.querySelector('.toggle-btn').addEventListener('click', async () => {
-      await fetch(`/citadel/tasks/${encodeURIComponent(c.id)}/toggle`, { method: 'POST' });
+      await fetch(`citadel/tasks/${encodeURIComponent(c.id)}/toggle`, { method: 'POST' });
       await refresh();
     });
 
@@ -124,7 +124,7 @@ async function refresh() {
       sendBtn.addEventListener('click', async () => {
         sendBtn.disabled = true;
         sendBtn.textContent = 'Sending...';
-        const r = await fetch(`/api/honeydo/chores/${encodeURIComponent(c.id)}/send-to-planner`, { method: 'POST' });
+        const r = await fetch(`api/honeydo/chores/${encodeURIComponent(c.id)}/send-to-planner`, { method: 'POST' });
         sendBtn.textContent = r.ok ? 'Sent!' : 'Planner Offline';
         setTimeout(() => { sendBtn.textContent = '→ Planner'; sendBtn.disabled = false; }, 1800);
       });
@@ -145,7 +145,7 @@ async function refresh() {
     });
 
     li.querySelector('.del-btn').addEventListener('click', async () => {
-      await fetch(`/api/honeydo/chores/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+      await fetch(`api/honeydo/chores/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
       if (editingId === c.id) resetForm();
       await refresh();
     });

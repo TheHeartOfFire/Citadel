@@ -6,7 +6,7 @@ document.getElementById('projectForm').addEventListener('submit', async e => {
   const name = document.getElementById('projectName').value.trim();
   const description = document.getElementById('projectDesc').value.trim() || null;
   if (!name) return;
-  const resp = await fetch('/api/pm/projects', {
+  const resp = await fetch('api/pm/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, description })
@@ -26,12 +26,12 @@ function escapeHtml(text) {
 }
 
 async function toggleTask(id) {
-  await fetch(`/citadel/tasks/${encodeURIComponent(id)}/toggle`, { method: 'POST' });
+  await fetch(`citadel/tasks/${encodeURIComponent(id)}/toggle`, { method: 'POST' });
   await refresh();
 }
 
 async function refresh() {
-  const resp = await fetch('/api/pm/dashboard');
+  const resp = await fetch('api/pm/dashboard');
   const data = await resp.json();
 
   document.getElementById('metricsStrip').innerHTML = (data.metrics || []).map(m => `
@@ -101,7 +101,7 @@ async function refresh() {
     const btn = e.target;
     btn.disabled = true;
     btn.textContent = 'Syncing...';
-    const r = await fetch('/api/pm/sync-planner', { method: 'POST' });
+    const r = await fetch('api/pm/sync-planner', { method: 'POST' });
     if (r.ok) {
       const res = await r.json();
       btn.textContent = `Synced (${res.syncedTasks ?? 0} tasks)!`;
@@ -117,7 +117,7 @@ async function refresh() {
   });
 
   document.getElementById('deleteProjectBtn').addEventListener('click', async () => {
-    await fetch(`/api/pm/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' });
+    await fetch(`api/pm/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' });
     selectedProjectId = null;
     editingProject = false;
     await refresh();
@@ -129,7 +129,7 @@ async function refresh() {
       const name = document.getElementById('editProjName').value.trim();
       const description = document.getElementById('editProjDesc').value.trim() || null;
       if (!name) return;
-      await fetch(`/api/pm/projects/${encodeURIComponent(project.id)}`, {
+      await fetch(`api/pm/projects/${encodeURIComponent(project.id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, description })
@@ -143,7 +143,7 @@ async function refresh() {
     e.preventDefault();
     const name = document.getElementById('phaseName').value.trim();
     if (!name) return;
-    await fetch('/api/pm/phases', {
+    await fetch('api/pm/phases', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ projectId: project.id, name })
@@ -185,7 +185,7 @@ async function refresh() {
         const title = e.target.querySelector('input').value.trim();
         const executionMode = e.target.querySelector('select').value;
         if (!title) return;
-        await fetch('/api/pm/tasks', {
+        await fetch('api/pm/tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phaseId: ph.id, title, executionMode })
@@ -213,7 +213,7 @@ async function refresh() {
           sendBtn.addEventListener('click', async () => {
             sendBtn.disabled = true;
             sendBtn.textContent = 'Sending...';
-            const r = await fetch(`/api/pm/tasks/${encodeURIComponent(t.id)}/send-to-planner`, { method: 'POST' });
+            const r = await fetch(`api/pm/tasks/${encodeURIComponent(t.id)}/send-to-planner`, { method: 'POST' });
             sendBtn.textContent = r.ok ? 'Sent!' : 'Planner Offline';
             setTimeout(() => { sendBtn.textContent = '→ Planner'; sendBtn.disabled = false; }, 1800);
           });

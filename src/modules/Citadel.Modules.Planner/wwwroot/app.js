@@ -74,7 +74,7 @@ document.getElementById('taskForm').addEventListener('submit', async e => {
   e.preventDefault();
   const rawText = document.getElementById('taskInput').value.trim();
   if (!rawText) return;
-  await fetch('/citadel/ingest', {
+  await fetch('citadel/ingest', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rawText, targetModuleId: 'planner' })
@@ -88,7 +88,7 @@ document.getElementById('habitForm').addEventListener('submit', async e => {
   const title = document.getElementById('habitTitle').value.trim();
   const skillName = document.getElementById('habitSkill').value.trim().replace(/^\+/, '') || null;
   if (!title) return;
-  await fetch('/api/planner/habits', {
+  await fetch('api/planner/habits', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, skillName })
@@ -103,7 +103,7 @@ document.getElementById('projectForm').addEventListener('submit', async e => {
   const name = document.getElementById('projectName').value.trim();
   const deadline = document.getElementById('projectDeadline').value;
   if (!name) return;
-  await fetch('/api/planner/projects', {
+  await fetch('api/planner/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -118,7 +118,7 @@ document.getElementById('projectForm').addEventListener('submit', async e => {
 });
 
 async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId, recurrence = 'None') {
-  await fetch('/api/planner/blocks', {
+  await fetch('api/planner/blocks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, startUtc, endUtc, bandwidth, linkedTaskId, recurrence })
@@ -126,7 +126,7 @@ async function createBlock(title, startUtc, endUtc, bandwidth, linkedTaskId, rec
 }
 
 async function updateBlock(id, title, startUtc, endUtc, bandwidth, recurrence = 'None') {
-  await fetch(`/api/planner/blocks/${encodeURIComponent(id)}`, {
+  await fetch(`api/planner/blocks/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, startUtc, endUtc, bandwidth, recurrence })
@@ -134,24 +134,24 @@ async function updateBlock(id, title, startUtc, endUtc, bandwidth, recurrence = 
 }
 
 async function deleteBlock(id) {
-  await fetch(`/api/planner/blocks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await fetch(`api/planner/blocks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   await refresh();
 }
 
 async function toggleTask(id) {
   const backdate = document.getElementById('backdateInput').value;
   const query = backdate ? `?completedAtUtc=${encodeURIComponent(`${backdate}T12:00:00Z`)}` : '';
-  await fetch(`/citadel/tasks/${encodeURIComponent(id)}/toggle${query}`, { method: 'POST' });
+  await fetch(`citadel/tasks/${encodeURIComponent(id)}/toggle${query}`, { method: 'POST' });
   await refresh();
 }
 
 async function checkInHabit(id) {
-  await fetch(`/citadel/habits/${encodeURIComponent(id)}/checkin`, { method: 'POST' });
+  await fetch(`citadel/habits/${encodeURIComponent(id)}/checkin`, { method: 'POST' });
   await refresh();
 }
 
 async function rotateProject(id) {
-  await fetch(`/citadel/projects/${encodeURIComponent(id)}/focus`, { method: 'POST' });
+  await fetch(`citadel/projects/${encodeURIComponent(id)}/focus`, { method: 'POST' });
   await refresh();
 }
 
@@ -278,7 +278,7 @@ function renderTasks(containerId, tasks) {
 
 async function refresh() {
   document.getElementById('activeDateLabel').textContent = activeDate;
-  const resp = await fetch(`/api/planner/dashboard?date=${encodeURIComponent(activeDate)}`);
+  const resp = await fetch(`api/planner/dashboard?date=${encodeURIComponent(activeDate)}`);
   const data = await resp.json();
 
   document.getElementById('metricsStrip').innerHTML = (data.metrics || []).map(m => `

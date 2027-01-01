@@ -12,7 +12,7 @@ document.getElementById('ingestForm').addEventListener('submit', async e => {
   const rawText = document.getElementById('ingestText').value.trim();
   if (!rawText || !targetModuleId) return;
 
-  await fetch('/api/ingest', {
+  await fetch('api/ingest', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rawText, targetModuleId, priority: 'Normal' })
@@ -24,11 +24,11 @@ document.getElementById('ingestForm').addEventListener('submit', async e => {
 
 async function refresh() {
   const [nsResp, pagesResp, metricsResp, tasksResp, calResp] = await Promise.all([
-    fetch('/api/north-star'),
-    fetch('/api/pages'),
-    fetch('/api/metrics'),
-    fetch('/api/tasks'),
-    fetch('/api/calendar')
+    fetch('api/north-star'),
+    fetch('api/pages'),
+    fetch('api/metrics'),
+    fetch('api/tasks'),
+    fetch('api/calendar')
   ]);
 
   if (nsResp.ok) {
@@ -46,17 +46,21 @@ async function refresh() {
     if (prev) sel.value = prev;
 
     const modList = document.getElementById('modulesList');
+    const isProxied = !['localhost', '127.0.0.1'].includes(window.location.hostname);
     modList.innerHTML = spokes.length === 0
       ? '<p class="subtitle">No spoke modules registered yet.</p>'
-      : spokes.map(p => `
+      : spokes.map(p => {
+        const href = isProxied ? `${p.aliasPath}/` : p.pageUrl;
+        return `
         <div class="module-row">
           <div>
             <strong>${escapeHtml(p.name)}</strong>
             <span class="badge">${p.isOnline ? 'Online' : 'Offline'}</span>
-            <div class="subtitle">${escapeHtml(p.pageUrl)}</div>
+            <div class="subtitle">${escapeHtml(href)}</div>
           </div>
-          <a class="btn-ghost" href="${escapeHtml(p.pageUrl)}" target="_blank" rel="noopener">Open</a>
-        </div>`).join('');
+          <a class="btn-ghost" href="${escapeHtml(href)}" target="_blank" rel="noopener">Open</a>
+        </div>`;
+      }).join('');
   }
 
   if (metricsResp.ok) {
@@ -88,7 +92,7 @@ async function refresh() {
           <button type="button" class="btn-ghost">${t.isCompleted ? 'Undo' : 'Done'}</button>
         `;
         li.querySelector('button').addEventListener('click', async () => {
-          await fetch(`/api/tasks/${encodeURIComponent(t.moduleId)}/${encodeURIComponent(t.id)}/toggle`, { method: 'POST' });
+          await fetch(`api/tasks/${encodeURIComponent(t.moduleId)}/${encodeURIComponent(t.id)}/toggle`, { method: 'POST' });
           await refresh();
         });
         ul.appendChild(li);

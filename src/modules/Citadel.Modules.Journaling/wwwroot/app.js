@@ -79,7 +79,7 @@ document.getElementById('entryForm').addEventListener('submit', async e => {
   const tags = rawTags.split(',').map(t => t.trim()).filter(Boolean);
   if (!content) return;
 
-  const url = editingId ? `/api/journal/entries/${encodeURIComponent(editingId)}` : '/api/journal/entries';
+  const url = editingId ? `api/journal/entries/${encodeURIComponent(editingId)}` : 'api/journal/entries';
   const method = editingId ? 'PUT' : 'POST';
 
   await fetch(url, {
@@ -99,7 +99,7 @@ async function refresh() {
   if (mood) params.set('mood', mood);
   if (search) params.set('search', search);
 
-  const resp = await fetch(`/api/journal/dashboard?${params.toString()}`);
+  const resp = await fetch(`api/journal/dashboard?${params.toString()}`);
   const data = await resp.json();
 
   if (allPrompts.length === 0) {
@@ -162,7 +162,7 @@ async function refresh() {
     });
 
     item.querySelector('.del-btn').addEventListener('click', async () => {
-      await fetch(`/api/journal/entries/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
+      await fetch(`api/journal/entries/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
       if (editingId === entry.id) resetComposer();
       await refresh();
     });
