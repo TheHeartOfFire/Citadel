@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Citadel Biometrics</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Citadel Biometrics</h1>
+        <p class="subtitle">Local-first sleep, HRV, recovery &amp; bandwidth guidance</p>
+      </div>
+      <div class="privacy-pill">Local-Only · AI Off</div>
+    </header>
+
+    <section class="metrics-strip" id="metricsStrip"></section>
+
+    <section class="card banner-card">
+      <span class="badge">Daily Bandwidth Guidance</span>
+      <p class="banner-text" id="recommendationText">Loading...</p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2 id="formHeading">Log Check-In</h2>
+        <form id="bioForm" class="bio-form">
+          <label>Date
+            <input type="date" id="logDate" required />
+          </label>
+          <label>Sleep (hrs)
+            <input type="number" id="sleepHours" step="0.1" min="0" max="24" placeholder="e.g. 7.5" />
+          </label>
+          <label>HRV (ms)
+            <input type="number" id="hrvMs" min="1" max="300" placeholder="e.g. 62" />
+          </label>
+          <label>Resting HR (bpm)
+            <input type="number" id="rhrBpm" min="25" max="200" placeholder="e.g. 58" />
+          </label>
+          <label>Energy (1–10): <strong id="energyVal">7</strong>
+            <input type="range" id="energyLevel" min="1" max="10" value="7" />
+          </label>
+          <label>Steps (optional)
+            <input type="number" id="steps" min="0" placeholder="e.g. 8500" />
+          </label>
+          <label class="span-2">Weight (lbs, optional)
+            <input type="number" id="weightLbs" step="0.1" min="0" placeholder="Optional" />
+          </label>
+          <label class="span-2">Notes (private)
+            <textarea id="notes" rows="3" placeholder="How did you feel waking up, soreness, caffeine, etc."></textarea>
+          </label>
+          <div class="inline-actions span-2">
+            <button type="submit" class="btn-primary" id="saveBtn">Save Check-In</button>
+            <button type="button" class="btn-ghost" id="cancelEditBtn" style="display:none;">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Recent Telemetry</h2>
+        <div id="logsList" class="logs-list"></div>
+      </section>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
