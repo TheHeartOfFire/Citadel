@@ -1,0 +1,59 @@
+using Citadel.Contracts.Enums;
+using Citadel.Contracts.Models;
+using Citadel.Modules.ProjectMgmt.Data;
+using Citadel.Modules.ProjectMgmt.Domain;
+using Citadel.Modules.ProjectMgmt.Services;
+using FluentAssertions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace Citadel.Modules.ProjectMgmt.Tests;
+
+public sealed class ProjectMgmtServiceTests : IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly DbContextOptions<ProjectMgmtDbContext> _dbOptions;
+
+    public ProjectMgmtServiceTests()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        _dbOptions = new DbContextOptionsBuilder<ProjectMgmtDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        using var db = new ProjectMgmtDbContext(_dbOptions);
+        db.Database.EnsureCreated();
+    }
+
+    [Fact]
+    public async Task Ingest_Toggle_And_Metrics_ShouldAdvancePhaseAndEmitEvents()
+    {
+        await using var db = new ProjectMgmtDbContext(_dbOptions);
+        var service = new ProjectMgmtService(db);
+
+        var project = await service.CreateProjectAsync("Citadel v1.0");
+        var (_, phases, _) = await service.GetSnapshotAsync();
+        var phase1 = phases.Single(p => p.ProjectId == project.Id);
+
+        var t1 = await service.AddTaskAsync(phase1.Id, "Build Core", ProjectExecutionMode.Sequential, TaskPriority.High);
+        var t2 = await service.AddTaskAsync(phase1.Id, "Write Docs", ProjectExecutionMode.Async, TaskPriority.Low);
+
+        var unblocked = await service.GetUnblockedCitadelTasksAsync();
+        unblocked.Should().HaveCount(2);
+        unblocked.Single(t => t.Title.Contains("Write Docs")).Tags.Should().Contain("low-hanging-fruit");
+
+        var outcome1 = await service.ToggleTaskAsync(t1.Id, "corr-pm-1");
+        outcome1!.EmittedEvents.Should().ContainSingle(e => e.EventType == "TaskCompleted");
+
+        var outcome2 = await service.ToggleTaskAsync(t2.Id, "corr-pm-2");
+        outcome2!.EmittedEvents.Should().Contain(e => e.EventType == "PhaseCompleted");
+
+        var metrics = await service.GetMetricCardsAsync();
+        metrics.Should().Contain(m => m.Id == "pm-phase-progress" && m.Value == "100%");
+
+        var ingested = await service.IngestAsync(new IngestItemDto("Polish README ~async +Writing", "project-mgmt"));
+        ingested.ExecutionMode.Should().Be(ProjectExecutionMode.Async);
+    }
+
+    public void Dispose() => _connection.Dispose();
+}

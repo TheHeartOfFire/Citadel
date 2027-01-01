@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Citadel Projects</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Citadel Projects</h1>
+        <span class="subtitle">Phased Milestones &amp; Bite-Sized Pipelines</span>
+      </div>
+      <form class="inline-form" id="projectForm">
+        <input type="text" id="projectName" placeholder="New project name..." required />
+        <button type="submit" class="btn-primary">Create Project</button>
+      </form>
+    </header>
+
+    <section class="metrics-strip" id="metricsStrip"></section>
+
+    <div class="workspace">
+      <aside class="panel">
+        <h2>Projects</h2>
+        <ul class="list" id="projectList"></ul>
+      </aside>
+
+      <main class="panel" id="projectDetail">
+        <p class="hint">Select or create a project to manage its phases.</p>
+      </main>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
