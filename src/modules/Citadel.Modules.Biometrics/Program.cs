@@ -123,6 +123,68 @@ app.MapPut("/api/biometrics/logs/{id}", async (string id, SaveBiometricLogReques
 app.MapDelete("/api/biometrics/logs/{id}", async (string id, BiometricsService bio, CancellationToken ct) =>
     await bio.DeleteEntryAsync(id, ct) ? Results.NoContent() : Results.NotFound());
 
+app.MapPost("/api/biometrics/sync", async (WatchSyncPayload req, BiometricsService bio, ISpokeDispatcher dispatcher, CancellationToken ct) =>
+{
+    var date = req.Date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var saved = await bio.UpsertByDateAsync(
+        date,
+        req.SleepHours,
+        req.HrvMs,
+        req.RestingHrBpm,
+        req.EnergyLevel,
+        req.WeightLbs,
+        req.Steps,
+        req.Notes,
+        ct);
+    await dispatcher.PublishEventsAsync([BiometricsService.BuildBiometricLoggedEvent(saved)], ct);
+    return Results.Ok(new
+    {
+        saved.Id,
+        saved.Date,
+        saved.ReadinessScore,
+        Bandwidth = RecoveryCalculator.GetBandwidthRecommendation(saved.ReadinessScore)
+    });
+});
+
+app.MapPost("/api/biometrics/import/samsung-health", async (HttpRequest req, BiometricsService bio, CancellationToken ct) =>
+{
+    if (!req.HasFormContentType)
+    {
+        return Results.BadRequest(new { error = "Upload Samsung Health .zip or .csv files using multipart/form-data." });
+    }
+
+    var form = await req.ReadFormAsync(ct);
+    if (form.Files.Count == 0)
+    {
+        return Results.BadRequest(new { error = "No files uploaded." });
+    }
+
+    var allRecords = new List<SamsungHealthDayRecord>();
+    var csvFiles = new List<(string FileName, string Content)>();
+
+    foreach (var file in form.Files)
+    {
+        if (file.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            await using var stream = file.OpenReadStream();
+            allRecords.AddRange(SamsungHealthCsvImporter.ParseZip(stream));
+        }
+        else if (file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            using var reader = new StreamReader(file.OpenReadStream());
+            csvFiles.Add((file.FileName, await reader.ReadToEndAsync(ct)));
+        }
+    }
+
+    if (csvFiles.Count > 0)
+    {
+        allRecords.AddRange(SamsungHealthCsvImporter.ParseCsvFiles(csvFiles));
+    }
+
+    var importedDays = await bio.ImportSamsungHealthRecordsAsync(allRecords, ct);
+    return Results.Ok(new { importedDays });
+});
+
 app.Run();
 
 /// <summary>Entry point marker for integration testing.</summary>
@@ -135,6 +197,17 @@ public sealed record SaveBiometricLogRequest(
     int? HrvMs = null,
     int? RestingHrBpm = null,
     int EnergyLevel = 7,
+    double? WeightLbs = null,
+    int? Steps = null,
+    string? Notes = null);
+
+/// <summary>Automated watch sync webhook payload (Home Assistant, Health Connect, Tasker).</summary>
+public sealed record WatchSyncPayload(
+    DateOnly? Date = null,
+    double? SleepHours = null,
+    int? HrvMs = null,
+    int? RestingHrBpm = null,
+    int? EnergyLevel = null,
     double? WeightLbs = null,
     int? Steps = null,
     string? Notes = null);

@@ -57,6 +57,74 @@ public sealed class BiometricsService
         return ToModel(entity, baselineHrv);
     }
 
+    /// <summary>
+    /// Upserts a daily check-in by <paramref name="date"/>, merging only non-null incoming metrics
+    /// (used by Samsung Health imports and automated watch sync webhooks).
+    /// </summary>
+    public async Task<BiometricLog> UpsertByDateAsync(
+        DateOnly date,
+        double? sleepHours = null,
+        int? hrvMs = null,
+        int? restingHrBpm = null,
+        int? energyLevel = null,
+        double? weightLbs = null,
+        int? steps = null,
+        string? notes = null,
+        CancellationToken ct = default)
+    {
+        var entity = await _db.Logs.FirstOrDefaultAsync(l => l.Date == date, ct);
+        if (entity is null)
+        {
+            entity = new BiometricLogEntity
+            {
+                Id = $"bio-{Guid.NewGuid():N}"[..12],
+                Date = date,
+                EnergyLevel = Math.Clamp(energyLevel ?? 7, 1, 10),
+                RecordedUtc = DateTimeOffset.UtcNow
+            };
+            _db.Logs.Add(entity);
+        }
+
+        if (sleepHours.HasValue) entity.SleepHours = sleepHours.Value;
+        if (hrvMs.HasValue) entity.HrvMs = hrvMs.Value;
+        if (restingHrBpm.HasValue) entity.RestingHrBpm = restingHrBpm.Value;
+        if (energyLevel.HasValue) entity.EnergyLevel = Math.Clamp(energyLevel.Value, 1, 10);
+        if (weightLbs.HasValue) entity.WeightLbs = weightLbs.Value;
+        if (steps.HasValue) entity.Steps = steps.Value;
+        if (!string.IsNullOrWhiteSpace(notes)) entity.Notes = notes.Trim();
+        entity.RecordedUtc = DateTimeOffset.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+        var baselineHrv = await GetBaselineHrvAsync(ct);
+        return ToModel(entity, baselineHrv);
+    }
+
+    /// <summary>Imports a batch of parsed Samsung Health daily records by merging on date.</summary>
+    public async Task<int> ImportSamsungHealthRecordsAsync(
+        IEnumerable<SamsungHealthDayRecord> records,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+
+        var count = 0;
+        foreach (var r in records)
+        {
+            await UpsertByDateAsync(
+                r.Date,
+                r.SleepHours,
+                r.HrvMs,
+                r.RestingHrBpm,
+                energyLevel: null,
+                r.WeightLbs,
+                r.Steps,
+                notes: null,
+                ct);
+            count++;
+        }
+
+        return count;
+    }
+
     /// <summary>Updates an existing biometric check-in.</summary>
     public async Task<BiometricLog?> UpdateEntryAsync(
         string id,

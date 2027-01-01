@@ -33,6 +33,33 @@ function resetForm() {
 
 document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
 
+document.getElementById('webhookUrl').textContent = new URL('api/biometrics/sync', window.location.href).href;
+
+document.getElementById('importSamsungBtn').addEventListener('click', async () => {
+  const input = document.getElementById('samsungFiles');
+  const statusEl = document.getElementById('importStatus');
+  if (!input.files || input.files.length === 0) {
+    statusEl.textContent = 'Select a Samsung Health .zip or .csv file first.';
+    return;
+  }
+
+  const formData = new FormData();
+  for (const file of input.files) {
+    formData.append('files', file);
+  }
+
+  statusEl.textContent = 'Importing...';
+  const r = await fetch('api/biometrics/import/samsung-health', { method: 'POST', body: formData });
+  if (r.ok) {
+    const res = await r.json();
+    statusEl.textContent = `Imported ${res.importedDays} day(s).`;
+    input.value = '';
+    await refresh();
+  } else {
+    statusEl.textContent = 'Import failed.';
+  }
+});
+
 function optNum(id, isFloat) {
   const v = document.getElementById(id).value.trim();
   if (!v) return null;

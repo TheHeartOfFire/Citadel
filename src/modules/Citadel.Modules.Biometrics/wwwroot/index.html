@@ -23,6 +23,23 @@
       <p class="banner-text" id="recommendationText">Loading...</p>
     </section>
 
+    <section class="card">
+      <div class="log-head">
+        <div>
+          <h2 style="margin:0;">Samsung Health &amp; Watch Sync</h2>
+          <p class="subtitle">Import a Samsung Health export (.zip or .csv files) or push daily watch metrics via webhook.</p>
+        </div>
+      </div>
+      <div class="inline-actions" style="margin-top:12px;">
+        <input type="file" id="samsungFiles" accept=".zip,.csv" multiple />
+        <button type="button" class="btn-primary" id="importSamsungBtn">Import Export</button>
+        <span class="subtitle" id="importStatus"></span>
+      </div>
+      <p class="subtitle" style="margin-top:10px;">
+        Watch Webhook (Home Assistant / Health Connect / Tasker): <code id="webhookUrl"></code>
+      </p>
+    </section>
+
     <div class="grid">
       <section class="card">
         <h2 id="formHeading">Log Check-In</h2>
