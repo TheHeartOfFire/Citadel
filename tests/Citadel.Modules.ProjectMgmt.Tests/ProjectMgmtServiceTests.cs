@@ -55,5 +55,28 @@ public sealed class ProjectMgmtServiceTests : IDisposable
         ingested.ExecutionMode.Should().Be(ProjectExecutionMode.Async);
     }
 
+    [Fact]
+    public async Task UpdateAndDeleteProject_ShouldModifyDetailsAndCascadeDeletePhasesAndTasks()
+    {
+        await using var db = new ProjectMgmtDbContext(_dbOptions);
+        var service = new ProjectMgmtService(db);
+
+        var project = await service.CreateProjectAsync("Temp Project", "Initial notes");
+        var updated = await service.UpdateProjectAsync(project.Id, "Renamed Project", "Detailed overview");
+
+        updated.Should().NotBeNull();
+        updated!.Name.Should().Be("Renamed Project");
+        updated.Description.Should().Be("Detailed overview");
+
+        var deleted = await service.DeleteProjectAsync(project.Id);
+        deleted.Should().BeTrue();
+        (await service.DeleteProjectAsync(project.Id)).Should().BeFalse();
+
+        var (projects, phases, tasks) = await service.GetSnapshotAsync();
+        projects.Should().NotContain(p => p.Id == project.Id);
+        phases.Should().NotContain(ph => ph.ProjectId == project.Id);
+        tasks.Should().BeEmpty();
+    }
+
     public void Dispose() => _connection.Dispose();
 }

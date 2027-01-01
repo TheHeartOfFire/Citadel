@@ -53,6 +53,55 @@ public sealed class ProjectMgmtService
         return new ProjectItem(entity.Id, entity.Name, entity.Description, entity.IsActive, entity.IsCompleted);
     }
 
+    /// <summary>Updates a project's name and description.</summary>
+    public async Task<ProjectItem?> UpdateProjectAsync(
+        string projectId,
+        string name,
+        string? description,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var entity = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        entity.Name = name.Trim();
+        entity.Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        await _db.SaveChangesAsync(ct);
+        return new ProjectItem(entity.Id, entity.Name, entity.Description, entity.IsActive, entity.IsCompleted);
+    }
+
+    /// <summary>Deletes a project and all of its phases and tasks.</summary>
+    public async Task<bool> DeleteProjectAsync(string projectId, CancellationToken ct = default)
+    {
+        var entity = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        var phaseIds = await _db.Phases
+            .Where(ph => ph.ProjectId == projectId)
+            .Select(ph => ph.Id)
+            .ToListAsync(ct);
+
+        if (phaseIds.Count > 0)
+        {
+            var tasks = await _db.Tasks.Where(t => phaseIds.Contains(t.PhaseId)).ToListAsync(ct);
+            _db.Tasks.RemoveRange(tasks);
+
+            var phases = await _db.Phases.Where(ph => ph.ProjectId == projectId).ToListAsync(ct);
+            _db.Phases.RemoveRange(phases);
+        }
+
+        _db.Projects.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
     /// <summary>Adds a new phase to an existing project.</summary>
     public async Task<ProjectPhase> AddPhaseAsync(
         string projectId,

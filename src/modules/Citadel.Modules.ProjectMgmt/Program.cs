@@ -125,6 +125,15 @@ app.MapGet("/api/pm/dashboard", async (ProjectMgmtService pm, CancellationToken 
 app.MapPost("/api/pm/projects", async (CreatePmProjectRequest req, ProjectMgmtService pm, CancellationToken ct) =>
     Results.Created("/api/pm/projects", await pm.CreateProjectAsync(req.Name, req.Description, ct)));
 
+app.MapPut("/api/pm/projects/{id}", async (string id, CreatePmProjectRequest req, ProjectMgmtService pm, CancellationToken ct) =>
+{
+    var updated = await pm.UpdateProjectAsync(id, req.Name, req.Description, ct);
+    return updated is null ? Results.NotFound() : Results.Ok(updated);
+});
+
+app.MapDelete("/api/pm/projects/{id}", async (string id, ProjectMgmtService pm, CancellationToken ct) =>
+    await pm.DeleteProjectAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+
 app.MapPost("/api/pm/phases", async (CreatePmPhaseRequest req, ProjectMgmtService pm, CancellationToken ct) =>
     Results.Created("/api/pm/phases", await pm.AddPhaseAsync(req.ProjectId, req.Name, req.TargetDateUtc, ct)));
 

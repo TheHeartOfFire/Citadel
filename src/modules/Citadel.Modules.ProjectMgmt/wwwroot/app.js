@@ -1,17 +1,21 @@
 let selectedProjectId = null;
+let editingProject = false;
 
 document.getElementById('projectForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = document.getElementById('projectName').value.trim();
+  const description = document.getElementById('projectDesc').value.trim() || null;
   if (!name) return;
   const resp = await fetch('/api/pm/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
+    body: JSON.stringify({ name, description })
   });
   const created = await resp.json();
   selectedProjectId = created.id;
+  editingProject = false;
   document.getElementById('projectName').value = '';
+  document.getElementById('projectDesc').value = '';
   await refresh();
 });
 
@@ -66,8 +70,24 @@ async function refresh() {
   }) || phases[phases.length - 1];
 
   detail.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h2 style="margin:0;">${escapeHtml(project.name)}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
+      <div>
+        <h2 style="margin:0;">${escapeHtml(project.name)}</h2>
+        <p class="hint" style="margin:4px 0 0;">${escapeHtml(project.description || 'No project description yet.')}</p>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn-ghost" id="editProjectBtn">${editingProject ? 'Close Edit' : 'Edit Info'}</button>
+        <button type="button" class="btn-ghost" id="deleteProjectBtn" style="border-color:#F87171;color:#F87171;">Delete</button>
+      </div>
+    </div>
+    ${editingProject ? `
+      <form class="inline-form" id="editProjectForm" style="margin-bottom:14px;">
+        <input type="text" id="editProjName" value="${escapeHtml(project.name)}" required />
+        <input type="text" id="editProjDesc" value="${escapeHtml(project.description || '')}" placeholder="Project description..." style="flex:1;" />
+        <button type="submit" class="btn-primary">Save</button>
+      </form>
+    ` : ''}
+    <div style="margin-bottom:12px;">
       <form class="inline-form" id="phaseForm">
         <input type="text" id="phaseName" placeholder="Add phase..." required />
         <button type="submit" class="btn-ghost">+ Phase</button>
@@ -75,6 +95,34 @@ async function refresh() {
     </div>
     <div id="phasesContainer"></div>
   `;
+
+  document.getElementById('editProjectBtn').addEventListener('click', () => {
+    editingProject = !editingProject;
+    refresh();
+  });
+
+  document.getElementById('deleteProjectBtn').addEventListener('click', async () => {
+    await fetch(`/api/pm/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' });
+    selectedProjectId = null;
+    editingProject = false;
+    await refresh();
+  });
+
+  if (editingProject) {
+    document.getElementById('editProjectForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('editProjName').value.trim();
+      const description = document.getElementById('editProjDesc').value.trim() || null;
+      if (!name) return;
+      await fetch(`/api/pm/projects/${encodeURIComponent(project.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description })
+      });
+      editingProject = false;
+      await refresh();
+    });
+  }
 
   document.getElementById('phaseForm').addEventListener('submit', async e => {
     e.preventDefault();
