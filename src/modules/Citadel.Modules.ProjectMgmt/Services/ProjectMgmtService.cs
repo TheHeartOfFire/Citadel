@@ -401,6 +401,77 @@ public sealed class ProjectMgmtService
         return events;
     }
 
+    /// <summary>
+    /// Handles an incoming <see cref="CitadelEventEnvelope"/> (such as <c>TaskCompleted</c> from Planner)
+    /// and marks the matching synced project task complete without re-emitting events.
+    /// </summary>
+    public async Task<bool> HandleExternalEventAsync(CitadelEventEnvelope envelope, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        if (string.Equals(envelope.SourceModuleId, ModuleId, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(envelope.EventType, "TaskCompleted", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(envelope.PayloadJson))
+        {
+            return false;
+        }
+
+        ExternalTaskCompletedPayload? payload;
+        try
+        {
+            payload = JsonSerializer.Deserialize<ExternalTaskCompletedPayload>(envelope.PayloadJson, CitadelJsonOptions.Default);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (payload is null || string.IsNullOrWhiteSpace(payload.Title))
+        {
+            return false;
+        }
+
+        var isForUs = string.Equals(payload.SyncedFrom, ModuleId, StringComparison.OrdinalIgnoreCase)
+            || (payload.Tags?.Any(t => string.Equals(t, $"synced-from:{ModuleId}", StringComparison.OrdinalIgnoreCase)) ?? false);
+        if (!isForUs)
+        {
+            return false;
+        }
+
+        var rawTitle = payload.Title.Trim();
+        string? projectName = null;
+        var taskTitle = rawTitle;
+        if (rawTitle.StartsWith('[') && rawTitle.IndexOf("] ", StringComparison.Ordinal) is int closeIdx && closeIdx > 1)
+        {
+            projectName = rawTitle[1..closeIdx];
+            taskTitle = rawTitle[(closeIdx + 2)..];
+        }
+
+        IQueryable<ProjectTaskEntity> query = _db.Tasks.Where(t => !t.IsCompleted && t.Title == taskTitle);
+        if (!string.IsNullOrWhiteSpace(projectName))
+        {
+            var matchingPhaseIds = await (
+                from ph in _db.Phases
+                join p in _db.Projects on ph.ProjectId equals p.Id
+                where p.Name == projectName
+                select ph.Id).ToListAsync(ct);
+
+            query = query.Where(t => matchingPhaseIds.Contains(t.PhaseId));
+        }
+
+        var entity = await query.FirstOrDefaultAsync(ct);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        entity.IsCompleted = true;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private sealed record ExternalTaskCompletedPayload(string? Id, string? Title, string? SyncedFrom, IReadOnlyList<string>? Tags);
+
     private static ProjectTask ToModel(ProjectTaskEntity e) =>
         new(
             e.Id,

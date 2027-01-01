@@ -184,7 +184,15 @@ public sealed class PlannerServiceTests : IDisposable
         (await service.HandleExternalEventAsync(syncedCompletedEvt)).Should().BeTrue();
 
         var afterComplete = await service.GetAllTasksAsync();
-        afterComplete.Single(t => t.Title == "[Citadel] Build Core").IsCompleted.Should().BeTrue();
+        var syncedRow = afterComplete.Single(t => t.Title == "[Citadel] Build Core");
+        syncedRow.IsCompleted.Should().BeTrue();
+
+        var plannerOriginated = await service.CreateTaskAsync(
+            "[Citadel] Reverse Sync",
+            tags: ["synced-from:project-mgmt"]);
+        var toggleOutcome = await service.ToggleTaskAsync(plannerOriginated.Id, "corr-rev-1");
+        var emitted = toggleOutcome!.EmittedEvents.Single(e => e.EventType == "TaskCompleted");
+        emitted.PayloadJson.Should().Contain("\"syncedFrom\":\"project-mgmt\"");
     }
 
     public void Dispose() => _connection.Dispose();

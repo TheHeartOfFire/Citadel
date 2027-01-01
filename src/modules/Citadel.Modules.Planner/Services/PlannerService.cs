@@ -108,6 +108,9 @@ public sealed class PlannerService
         {
             xpAwarded = XpCalculator.CalculateTaskXp(entity.Priority);
             var skillName = string.IsNullOrWhiteSpace(entity.SkillName) ? "General" : entity.SkillName;
+            var tags = JsonSerializer.Deserialize<string[]>(entity.TagsJson, CitadelJsonOptions.Default) ?? [];
+            var syncedFrom = tags
+                .FirstOrDefault(t => t.StartsWith("synced-from:", StringComparison.OrdinalIgnoreCase))?["synced-from:".Length..];
 
             var (leveledUp, updatedSkill) = await AwardSkillXpAsync(skillName, xpAwarded, ct);
             events.Add(new CitadelEventEnvelope(
@@ -116,7 +119,9 @@ public sealed class PlannerService
                 ModuleId,
                 entity.CompletedUtc!.Value,
                 cid,
-                JsonSerializer.Serialize(new { entity.Id, entity.Title, Skill = skillName, Xp = xpAwarded }, CitadelJsonOptions.Default)));
+                JsonSerializer.Serialize(
+                    new { entity.Id, entity.Title, Skill = skillName, Xp = xpAwarded, SyncedFrom = syncedFrom, Tags = tags },
+                    CitadelJsonOptions.Default)));
 
             if (leveledUp)
             {

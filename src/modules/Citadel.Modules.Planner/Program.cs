@@ -87,6 +87,7 @@ app.MapPost("/citadel/tasks/{id}/toggle", async (
     string id,
     DateTimeOffset? completedAtUtc,
     PlannerService planner,
+    ISpokeDispatcher dispatcher,
     HttpContext ctx,
     CancellationToken ct) =>
 {
@@ -97,6 +98,7 @@ app.MapPost("/citadel/tasks/{id}/toggle", async (
         return Results.NotFound();
     }
 
+    await dispatcher.PublishEventsAsync(outcome.EmittedEvents, ct);
     var t = outcome.Task;
     return Results.Ok(new CompiledTaskDto(t.Id, PlannerService.ModuleId, t.Title, t.IsCompleted, t.Priority, t.Scope, t.DueUtc, t.Tags));
 });
@@ -294,11 +296,16 @@ app.MapPost("/ui/add", async (HttpRequest req, PlannerService planner, Cancellat
     return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
 });
 
-app.MapPost("/ui/toggle/{id}", async (string id, HttpRequest req, PlannerService planner, CancellationToken ct) =>
+app.MapPost("/ui/toggle/{id}", async (string id, HttpRequest req, PlannerService planner, ISpokeDispatcher dispatcher, CancellationToken ct) =>
 {
     var form = await req.ReadFormAsync(ct);
     var returnTo = form["returnTo"].ToString();
-    await planner.ToggleTaskAsync(id, ct: ct);
+    var outcome = await planner.ToggleTaskAsync(id, ct: ct);
+    if (outcome is not null)
+    {
+        await dispatcher.PublishEventsAsync(outcome.EmittedEvents, ct);
+    }
+
     return Results.Redirect(returnTo == "/citadel/sidebar" ? "/citadel/sidebar" : "/");
 });
 

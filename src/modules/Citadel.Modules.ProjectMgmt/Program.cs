@@ -76,8 +76,11 @@ app.MapPost("/citadel/ingest", async (IngestItemDto item, ProjectMgmtService pm,
     return Results.Created($"/citadel/tasks/{created.Id}", dto);
 });
 
-app.MapPost("/citadel/events", (CitadelEventEnvelope envelope) =>
-    Results.Accepted(value: new { received = envelope.EventId, envelope.EventType }));
+app.MapPost("/citadel/events", async (CitadelEventEnvelope envelope, ProjectMgmtService pm, CancellationToken ct) =>
+{
+    var applied = await pm.HandleExternalEventAsync(envelope, ct);
+    return Results.Accepted(value: new { received = envelope.EventId, envelope.EventType, applied });
+});
 
 app.MapGet("/citadel/sidebar/ui", async (ProjectMgmtService pm, CancellationToken ct) =>
 {

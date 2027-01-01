@@ -104,5 +104,40 @@ public sealed class ProjectMgmtServiceTests : IDisposable
         evt.PayloadJson.Should().Contain("High");
     }
 
+    [Fact]
+    public async Task HandleExternalEventAsync_ShouldCompleteMatchingSyncedTask_AndIgnoreOthers()
+    {
+        await using var db = new ProjectMgmtDbContext(_dbOptions);
+        var service = new ProjectMgmtService(db);
+
+        var project = await service.CreateProjectAsync("Citadel");
+        var (_, phases, _) = await service.GetSnapshotAsync();
+        var phase1 = phases.Single(p => p.ProjectId == project.Id);
+        var task = await service.AddTaskAsync(phase1.Id, "Wire Event Bus");
+
+        var unrelatedEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "TaskCompleted",
+            "planner",
+            DateTimeOffset.UtcNow,
+            "corr-u1",
+            """{"Id":"pln-1","Title":"[Citadel] Wire Event Bus","SyncedFrom":"honey-do","Tags":["synced-from:honey-do"]}""");
+
+        (await service.HandleExternalEventAsync(unrelatedEvt)).Should().BeFalse();
+
+        var syncedEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "TaskCompleted",
+            "planner",
+            DateTimeOffset.UtcNow,
+            "corr-p1",
+            """{"Id":"pln-2","Title":"[Citadel] Wire Event Bus","SyncedFrom":"project-mgmt","Tags":["synced-from:project-mgmt"]}""");
+
+        (await service.HandleExternalEventAsync(syncedEvt)).Should().BeTrue();
+
+        var (_, _, updatedTasks) = await service.GetSnapshotAsync();
+        updatedTasks.Single(t => t.Id == task.Id).IsCompleted.Should().BeTrue();
+    }
+
     public void Dispose() => _connection.Dispose();
 }
