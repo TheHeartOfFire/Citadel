@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Citadel Journal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Citadel Journal</h1>
+        <p class="subtitle">Private local-first daily reflection, prompts &amp; mood trends</p>
+      </div>
+      <div class="privacy-pill">Local-Only · AI Off</div>
+    </header>
+
+    <section class="metrics-strip" id="metricsStrip"></section>
+
+    <section class="card prompt-card">
+      <div class="prompt-header">
+        <span class="badge">Daily Reflection Prompt</span>
+        <div class="inline-actions">
+          <button type="button" class="btn-ghost" id="cyclePromptBtn">Another Prompt</button>
+          <button type="button" class="btn-primary" id="usePromptBtn">Use Prompt</button>
+        </div>
+      </div>
+      <p class="prompt-text" id="promptText"></p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2 id="composerHeading">New Entry</h2>
+        <form id="entryForm" class="stack">
+          <input type="text" id="entryTitle" placeholder="Title (optional — auto-generated if blank)" />
+          <div class="mood-row" id="moodSelector"></div>
+          <input type="text" id="entryTags" placeholder="Tags (comma-separated, e.g. gratitude, citadel, wins)" />
+          <textarea id="entryContent" rows="8" placeholder="Write freely — your entries stay local in journaling.db..." required></textarea>
+          <div class="inline-actions">
+            <button type="submit" class="btn-primary" id="saveEntryBtn">Save Entry</button>
+            <button type="button" class="btn-ghost" id="cancelEditBtn" style="display:none;">Cancel Edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="list-header">
+          <h2>Entries</h2>
+          <div class="inline-actions">
+            <input type="search" id="searchInput" placeholder="Search entries or tags..." />
+            <select id="moodFilter">
+              <option value="">All Moods</option>
+            </select>
+          </div>
+        </div>
+        <div id="entriesList" class="entries-list"></div>
+      </section>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

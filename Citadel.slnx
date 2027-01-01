@@ -24,6 +24,7 @@
     <Project Path="tests/Citadel.Hub.Infrastructure.Tests/Citadel.Hub.Infrastructure.Tests.csproj" />
     <Project Path="tests/Citadel.Hub.Server.Tests/Citadel.Hub.Server.Tests.csproj" />
     <Project Path="tests/Citadel.Modules.Sdk.Tests/Citadel.Modules.Sdk.Tests.csproj" />
+    <Project Path="tests/Citadel.Modules.Journaling.Tests/Citadel.Modules.Journaling.Tests.csproj" />
     <Project Path="tests/Citadel.Modules.Planner.Tests/Citadel.Modules.Planner.Tests.csproj" />
     <Project Path="tests/Citadel.Modules.ProjectMgmt.Tests/Citadel.Modules.ProjectMgmt.Tests.csproj" />
   </Folder>
