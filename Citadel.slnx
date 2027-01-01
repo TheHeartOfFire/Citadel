@@ -9,7 +9,13 @@
     <Project Path="src/Citadel.Hub.Infrastructure/Citadel.Hub.Infrastructure.csproj" />
     <Project Path="src/Citadel.Hub.Server/Citadel.Hub.Server.csproj" />
     <Project Path="src/Citadel.Modules.Sdk/Citadel.Modules.Sdk.csproj" />
+    <Project Path="src/modules/Citadel.Modules.Ai/Citadel.Modules.Ai.csproj" />
+    <Project Path="src/modules/Citadel.Modules.Biometrics/Citadel.Modules.Biometrics.csproj" />
+    <Project Path="src/modules/Citadel.Modules.Budget/Citadel.Modules.Budget.csproj" />
+    <Project Path="src/modules/Citadel.Modules.HoneyDo/Citadel.Modules.HoneyDo.csproj" />
+    <Project Path="src/modules/Citadel.Modules.Journaling/Citadel.Modules.Journaling.csproj" />
     <Project Path="src/modules/Citadel.Modules.Planner/Citadel.Modules.Planner.csproj" />
+    <Project Path="src/modules/Citadel.Modules.ProjectMgmt/Citadel.Modules.ProjectMgmt.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Citadel.Contracts.Tests/Citadel.Contracts.Tests.csproj" />
