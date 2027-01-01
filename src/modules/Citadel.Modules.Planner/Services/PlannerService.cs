@@ -445,6 +445,9 @@ public sealed class PlannerService
             case "ProjectDeleted":
                 await DeleteProjectTrackFromEventAsync(envelope.PayloadJson, ct);
                 break;
+            case "ProjectTaskSynced":
+                await UpsertTaskFromEventAsync(envelope.PayloadJson, ct);
+                break;
         }
 
         await _db.SaveChangesAsync(ct);
@@ -532,8 +535,35 @@ public sealed class PlannerService
         }
     }
 
+    private async Task UpsertTaskFromEventAsync(string? payloadJson, CancellationToken ct)
+    {
+        var payload = TryDeserialize<ExternalTaskSyncedPayload>(payloadJson);
+        if (payload is null || string.IsNullOrWhiteSpace(payload.Title))
+        {
+            return;
+        }
+
+        var title = payload.Title.Trim();
+        var exists = await _db.Tasks.AnyAsync(t => !t.IsCompleted && t.Title == title, ct);
+        if (exists)
+        {
+            return;
+        }
+
+        await CreateTaskAsync(
+            title,
+            payload.Priority ?? TaskPriority.Normal,
+            IntentionScope.Weekly,
+            payload.Impact ?? TaskImpact.Focused,
+            payload.Skill,
+            payload.DueUtc,
+            tags: payload.Tags,
+            ct: ct);
+    }
+
     private sealed record ExternalTaskCompletedPayload(string? Id, string? Title, string? Skill, TaskPriority? Priority, string? ProjectId);
     private sealed record ExternalProjectPayload(string? Id, string? Name, DateTimeOffset? TargetDateUtc, bool IsCompleted);
+    private sealed record ExternalTaskSyncedPayload(string? Title, TaskPriority? Priority, TaskImpact? Impact, string? Skill, DateTimeOffset? DueUtc, IReadOnlyList<string>? Tags);
 
     private async Task<(bool LeveledUp, SkillProgress Progress)> AwardSkillXpAsync(string skillName, int xp, CancellationToken ct)
     {

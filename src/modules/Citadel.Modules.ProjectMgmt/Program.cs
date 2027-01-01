@@ -157,11 +157,13 @@ app.MapDelete("/api/pm/projects/{id}", async (string id, ProjectMgmtService pm, 
 app.MapPost("/api/pm/sync-planner", async (ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
 {
     var (projects, _, _) = await pm.GetSnapshotAsync(ct);
-    var events = projects
+    var projectEvents = projects
         .Select(p => ProjectMgmtService.BuildProjectEvent("ProjectUpdated", p.Id, p.Name, p.IsCompleted))
         .ToArray();
-    await dispatcher.PublishEventsAsync(events, ct);
-    return Results.Ok(new { syncedProjects = events.Length });
+    var taskEvents = await pm.BuildUnblockedTaskSyncEventsAsync(ct);
+
+    await dispatcher.PublishEventsAsync([.. projectEvents, .. taskEvents], ct);
+    return Results.Ok(new { syncedProjects = projectEvents.Length, syncedTasks = taskEvents.Count });
 });
 
 app.MapPost("/api/pm/tasks/{id}/send-to-planner", async (string id, ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>

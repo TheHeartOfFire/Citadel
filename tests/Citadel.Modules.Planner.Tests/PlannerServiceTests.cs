@@ -149,6 +149,27 @@ public sealed class PlannerServiceTests : IDisposable
 
         (await service.HandleExternalEventAsync(deletedEvt)).Should().BeTrue();
         (await db.Projects.CountAsync()).Should().Be(0);
+
+        var syncTaskEvt1 = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "ProjectTaskSynced",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-4",
+            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core"]}""");
+        var syncTaskEvt2 = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "ProjectTaskSynced",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-5",
+            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core"]}""");
+
+        (await service.HandleExternalEventAsync(syncTaskEvt1)).Should().BeTrue();
+        (await service.HandleExternalEventAsync(syncTaskEvt2)).Should().BeTrue();
+
+        var allTasks = await service.GetAllTasksAsync();
+        allTasks.Should().ContainSingle(t => t.Title == "[Citadel] Build Core" && t.Impact == TaskImpact.Focused);
     }
 
     public void Dispose() => _connection.Dispose();

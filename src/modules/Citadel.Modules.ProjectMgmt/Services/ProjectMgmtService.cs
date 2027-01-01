@@ -357,6 +357,42 @@ public sealed class ProjectMgmtService
             tags);
     }
 
+    /// <summary>Builds <c>ProjectTaskSynced</c> events for all unblocked incomplete tasks in active phases.</summary>
+    public async Task<IReadOnlyList<CitadelEventEnvelope>> BuildUnblockedTaskSyncEventsAsync(CancellationToken ct = default)
+    {
+        var (projects, phases, tasks) = await GetSnapshotAsync(ct);
+        var taskLookup = tasks.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+        var unblocked = await GetUnblockedCitadelTasksAsync(ct);
+
+        var events = new List<CitadelEventEnvelope>(unblocked.Count);
+        foreach (var dto in unblocked.Where(t => !t.IsCompleted))
+        {
+            taskLookup.TryGetValue(dto.Id, out var raw);
+            var impact = raw?.ExecutionMode == ProjectExecutionMode.Async ? "LowImpact" : "Focused";
+            var skill = string.IsNullOrWhiteSpace(raw?.SkillName) ? "Craft" : raw.SkillName;
+
+            events.Add(new CitadelEventEnvelope(
+                Guid.NewGuid(),
+                "ProjectTaskSynced",
+                ModuleId,
+                DateTimeOffset.UtcNow,
+                Guid.NewGuid().ToString("N"),
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        dto.Title,
+                        dto.Priority,
+                        Impact = impact,
+                        Skill = skill,
+                        dto.DueUtc,
+                        dto.Tags
+                    },
+                    CitadelJsonOptions.Default)));
+        }
+
+        return events;
+    }
+
     private static ProjectTask ToModel(ProjectTaskEntity e) =>
         new(
             e.Id,

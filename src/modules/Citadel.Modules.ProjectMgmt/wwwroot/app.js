@@ -102,8 +102,13 @@ async function refresh() {
     btn.disabled = true;
     btn.textContent = 'Syncing...';
     const r = await fetch('/api/pm/sync-planner', { method: 'POST' });
-    btn.textContent = r.ok ? 'Synced!' : 'Sync Failed';
-    setTimeout(() => { btn.textContent = 'Sync to Planner'; btn.disabled = false; }, 1600);
+    if (r.ok) {
+      const res = await r.json();
+      btn.textContent = `Synced (${res.syncedTasks ?? 0} tasks)!`;
+    } else {
+      btn.textContent = 'Sync Failed';
+    }
+    setTimeout(() => { btn.textContent = 'Sync to Planner'; btn.disabled = false; }, 1800);
   });
 
   document.getElementById('editProjectBtn').addEventListener('click', () => {
