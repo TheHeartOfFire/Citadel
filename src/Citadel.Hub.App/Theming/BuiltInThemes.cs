@@ -12,17 +12,17 @@ public static class BuiltInThemes
         IsDark: true,
         IsHighContrast: false,
         SurfacePrimary: "#050510",
-        SurfaceSecondary: "#11051F",
-        SurfaceElevated: "#1A1429",
+        SurfaceSecondary: "#0D111C",
+        SurfaceElevated: "#13192B",
         TextPrimary: "#E6F1FF",
-        TextSecondary: "#AEB9CC",
+        TextSecondary: "#9AA8C0",
         AccentPrimary: "#5865F2",
-        AccentGlow: "#9B5CDB",
+        AccentGlow: "#8B5CF6",
         StatusSuccess: "#38BDF8",
         StatusWarning: "#FBBF24",
         StatusDanger: "#F87171",
-        BorderSubtle: "#2C2540",
-        CornerRadius: 10);
+        BorderSubtle: "#2A324B",
+        CornerRadius: 12);
 
     /// <summary>Ice-white fire and mystic purple Heartfire light theme.</summary>
     public static CitadelThemeDefinition HeartfireLight { get; } = new(

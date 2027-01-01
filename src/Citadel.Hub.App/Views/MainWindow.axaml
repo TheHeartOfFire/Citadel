@@ -4,156 +4,256 @@
         x:Class="Citadel.Hub.App.Views.MainWindow"
         x:DataType="vm:CommandCenterViewModel"
         Title="{Binding AppTitle}"
-        Width="1120"
-        Height="760"
+        Width="1240"
+        Height="820"
         Background="{DynamicResource CitadelSurfacePrimary}"
         Foreground="{DynamicResource CitadelTextPrimary}">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,9" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,7" />
+    </Style>
+  </Window.Styles>
+
   <Grid ColumnDefinitions="*,Auto" Margin="24" ColumnSpacing="20">
-    <ScrollViewer>
-      <StackPanel Spacing="20">
-      <!-- Header -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
-        <TextBlock Text="{Binding AppTitle}"
-                   FontSize="24"
-                   FontWeight="Bold"
-                   Foreground="{DynamicResource CitadelAccentPrimary}"
-                   VerticalAlignment="Center" />
-        <Button Grid.Column="1"
-                Content="Refresh"
-                Command="{Binding LoadCommand}" />
-        <ComboBox Grid.Column="2"
-                  ItemsSource="{Binding AvailableThemes}"
-                  SelectedItem="{Binding SelectedTheme}"
-                  DisplayMemberBinding="{Binding Name}"
-                  MinWidth="160" />
-        <ComboBox Grid.Column="3"
-                  ItemsSource="{Binding SupportedCultures}"
-                  SelectedItem="{Binding SelectedCulture}"
-                  DisplayMemberBinding="{Binding NativeName}"
-                  MinWidth="140" />
-      </Grid>
-
-      <!-- Personal North Star -->
-      <Border Background="{DynamicResource CitadelSurfaceSecondary}"
-              BorderBrush="{DynamicResource CitadelBorderSubtle}"
-              BorderThickness="1"
-              CornerRadius="{DynamicResource CitadelCornerRadius}"
-              Padding="16">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding NorthStarSectionTitle}"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource CitadelAccentGlow}" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-            <TextBox Text="{Binding DailyFocusInput}"
-                     PlaceholderText="{Binding DailyFocusLabel}" />
-            <Button Grid.Column="1"
-                    Content="Save"
-                    Command="{Binding SaveDailyFocusCommand}"
-                    Background="{DynamicResource CitadelAccentPrimary}"
-                    Foreground="{DynamicResource CitadelTextPrimary}" />
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Quick Capture -->
-      <Border Background="{DynamicResource CitadelSurfaceSecondary}"
-              BorderBrush="{DynamicResource CitadelBorderSubtle}"
-              BorderThickness="1"
-              CornerRadius="{DynamicResource CitadelCornerRadius}"
-              Padding="16">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-          <TextBox Text="{Binding QuickCaptureText}"
-                   PlaceholderText="{Binding QuickCapturePlaceholder}" />
-          <ComboBox Grid.Column="1"
-                    ItemsSource="{Binding IngestModuleIds}"
-                    SelectedItem="{Binding SelectedIngestModuleId}"
-                    MinWidth="140" />
-          <Button Grid.Column="2"
-                  Content="Send"
-                  Command="{Binding SubmitQuickCaptureCommand}" />
-        </Grid>
-      </Border>
-
-      <!-- Empty State -->
-      <Border IsVisible="{Binding !HasModules}"
-              Background="{DynamicResource CitadelSurfaceElevated}"
-              BorderBrush="{DynamicResource CitadelBorderSubtle}"
-              BorderThickness="1"
-              CornerRadius="{DynamicResource CitadelCornerRadius}"
-              Padding="16">
-        <TextBlock Text="{Binding NoModulesMessage}"
-                   Foreground="{DynamicResource CitadelTextSecondary}" />
-      </Border>
-
-      <!-- Connected Modules -->
-      <Border IsVisible="{Binding HasModules}"
-              Background="{DynamicResource CitadelSurfaceSecondary}"
-              BorderBrush="{DynamicResource CitadelBorderSubtle}"
-              BorderThickness="1"
-              CornerRadius="{DynamicResource CitadelCornerRadius}"
-              Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding ModulesSectionTitle}" FontSize="16" FontWeight="SemiBold" />
-          <ItemsControl ItemsSource="{Binding Modules}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <TextBlock Text="{Binding Manifest.Name}" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding BaseAddress}" Foreground="{DynamicResource CitadelTextSecondary}" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-
-      <!-- Tasks & Metrics -->
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="18" Margin="0,0,6,0">
+        <!-- Header -->
         <Border Background="{DynamicResource CitadelSurfaceSecondary}"
                 BorderBrush="{DynamicResource CitadelBorderSubtle}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource CitadelCornerRadius}"
-                Padding="16">
-          <StackPanel Spacing="8">
-            <TextBlock Text="{Binding TasksSectionTitle}" FontSize="16" FontWeight="SemiBold" />
-            <ItemsControl ItemsSource="{Binding Tasks}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <CheckBox Content="{Binding Title}"
-                            IsChecked="{Binding IsCompleted, Mode=OneWay}"
-                            Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).ToggleTaskCommand}"
-                            CommandParameter="{Binding}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+                Padding="18,14">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="{Binding AppTitle}"
+                         FontSize="24"
+                         FontWeight="Bold"
+                         Foreground="{DynamicResource CitadelStatusSuccess}" />
+              <TextBlock Text="{Binding DailyFocusInput}"
+                         FontSize="13"
+                         Foreground="{DynamicResource CitadelTextSecondary}"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Content="Refresh"
+                    Command="{Binding LoadCommand}"
+                    VerticalAlignment="Center" />
+            <ComboBox Grid.Column="2"
+                      ItemsSource="{Binding AvailableThemes}"
+                      SelectedItem="{Binding SelectedTheme}"
+                      DisplayMemberBinding="{Binding Name}"
+                      MinWidth="155"
+                      VerticalAlignment="Center" />
+            <ComboBox Grid.Column="3"
+                      ItemsSource="{Binding SupportedCultures}"
+                      SelectedItem="{Binding SelectedCulture}"
+                      DisplayMemberBinding="{Binding NativeName}"
+                      MinWidth="135"
+                      VerticalAlignment="Center" />
+          </Grid>
         </Border>
 
-        <Border Grid.Column="1"
-                Background="{DynamicResource CitadelSurfaceSecondary}"
+        <!-- North Star & Quick Capture -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+          <Border Background="{DynamicResource CitadelSurfaceSecondary}"
+                  BorderBrush="{DynamicResource CitadelAccentGlow}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource CitadelCornerRadius}"
+                  Padding="16">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{Binding NorthStarSectionTitle}"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource CitadelAccentGlow}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBox Text="{Binding DailyFocusInput}"
+                         PlaceholderText="{Binding DailyFocusLabel}" />
+                <Button Grid.Column="1"
+                        Content="Save"
+                        Command="{Binding SaveDailyFocusCommand}"
+                        Background="{DynamicResource CitadelAccentPrimary}"
+                        Foreground="{DynamicResource CitadelTextPrimary}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1"
+                  Background="{DynamicResource CitadelSurfaceSecondary}"
+                  BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource CitadelCornerRadius}"
+                  Padding="16">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Quick Capture"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource CitadelStatusSuccess}" />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding IngestModuleIds}"
+                          SelectedItem="{Binding SelectedIngestModuleId}"
+                          MinWidth="125" />
+                <TextBox Grid.Column="1"
+                         Text="{Binding QuickCaptureText}"
+                         PlaceholderText="{Binding QuickCapturePlaceholder}" />
+                <Button Grid.Column="2"
+                        Content="Send"
+                        Command="{Binding SubmitQuickCaptureCommand}"
+                        Background="{DynamicResource CitadelAccentPrimary}"
+                        Foreground="{DynamicResource CitadelTextPrimary}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Metrics KPI Strip -->
+        <ItemsControl ItemsSource="{Binding Metrics}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Background="{DynamicResource CitadelSurfaceSecondary}"
+                      BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource CitadelCornerRadius}"
+                      Padding="16,12"
+                      MinWidth="175"
+                      Margin="0,0,12,12">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Label}"
+                             FontSize="11"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource CitadelTextSecondary}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Value}"
+                               FontSize="22"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource CitadelStatusSuccess}" />
+                    <TextBlock Text="{Binding Unit}"
+                               FontSize="12"
+                               VerticalAlignment="Bottom"
+                               Margin="0,0,0,3"
+                               Foreground="{DynamicResource CitadelTextSecondary}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Empty State -->
+        <Border IsVisible="{Binding !HasModules}"
+                Background="{DynamicResource CitadelSurfaceElevated}"
                 BorderBrush="{DynamicResource CitadelBorderSubtle}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource CitadelCornerRadius}"
-                Padding="16">
-          <StackPanel Spacing="8">
-            <TextBlock Text="{Binding MetricsSectionTitle}" FontSize="16" FontWeight="SemiBold" />
-            <ItemsControl ItemsSource="{Binding Metrics}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
-                    <TextBlock Text="{Binding Value}" FontWeight="Bold" />
-                    <TextBlock Text="{Binding Unit}" Foreground="{DynamicResource CitadelTextSecondary}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+                Padding="18">
+          <TextBlock Text="{Binding NoModulesMessage}"
+                     Foreground="{DynamicResource CitadelTextSecondary}" />
         </Border>
-      </Grid>
-    </StackPanel>
-  </ScrollViewer>
+
+        <!-- Connected Modules & Aggregated Tasks -->
+        <Grid ColumnDefinitions="0.9*,1.2*" ColumnSpacing="16">
+          <Border IsVisible="{Binding HasModules}"
+                  Background="{DynamicResource CitadelSurfaceSecondary}"
+                  BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource CitadelCornerRadius}"
+                  Padding="16">
+            <StackPanel Spacing="12">
+              <TextBlock Text="{Binding ModulesSectionTitle}"
+                         FontSize="16"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource CitadelTextPrimary}" />
+              <ItemsControl ItemsSource="{Binding Modules}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{DynamicResource CitadelSurfaceElevated}"
+                            BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Ellipse Width="8"
+                                 Height="8"
+                                 Fill="{DynamicResource CitadelStatusSuccess}"
+                                 VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Text="{Binding Manifest.Name}"
+                                     FontWeight="SemiBold"
+                                     FontSize="14" />
+                          <TextBlock Text="{Binding BaseAddress}"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource CitadelTextSecondary}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1"
+                  Background="{DynamicResource CitadelSurfaceSecondary}"
+                  BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource CitadelCornerRadius}"
+                  Padding="16">
+            <StackPanel Spacing="12">
+              <TextBlock Text="{Binding TasksSectionTitle}"
+                         FontSize="16"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource CitadelTextPrimary}" />
+              <ItemsControl ItemsSource="{Binding Tasks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{DynamicResource CitadelSurfaceElevated}"
+                            BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,7"
+                            Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <CheckBox Content="{Binding Title}"
+                                  IsChecked="{Binding IsCompleted, Mode=OneWay}"
+                                  Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).ToggleTaskCommand}"
+                                  CommandParameter="{Binding}" />
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource CitadelSurfaceSecondary}"
+                                BorderBrush="{DynamicResource CitadelAccentGlow}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,2"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding ModuleId}"
+                                     FontSize="11"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource CitadelAccentGlow}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- Module Quick-View Side Panel -->
     <Border Grid.Column="1"
@@ -164,64 +264,77 @@
             BorderThickness="1"
             CornerRadius="{DynamicResource CitadelCornerRadius}"
             Padding="16">
-      <StackPanel Spacing="12">
-        <TextBlock Text="Module Quick View"
-                   FontSize="16"
-                   FontWeight="SemiBold"
-                   Foreground="{DynamicResource CitadelAccentGlow}" />
-        <ComboBox ItemsSource="{Binding SidebarModules}"
-                  SelectedItem="{Binding SelectedSidebarModule}"
-                  DisplayMemberBinding="{Binding Manifest.Name}"
-                  HorizontalAlignment="Stretch" />
-        <TextBlock Text="{Binding SelectedSidebarUri}"
-                   FontSize="11"
-                   Foreground="{DynamicResource CitadelTextSecondary}"
-                   TextTrimming="CharacterEllipsis" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Open Full Module"
-                  Command="{Binding OpenFullModuleCommand}"
-                  Background="{DynamicResource CitadelAccentPrimary}"
-                  Foreground="{DynamicResource CitadelTextPrimary}" />
-          <Button Content="Open Sidebar"
-                  Command="{Binding OpenSidebarInBrowserCommand}" />
-        </StackPanel>
-        <ItemsControl ItemsSource="{Binding SidebarWidgets}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <StackPanel Margin="0,0,0,6">
-                <TextBlock Text="{Binding Label}"
-                           IsVisible="{Binding IsHeading}"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource CitadelAccentGlow}"
-                           Margin="0,6,0,2" />
-                <TextBlock Text="{Binding Label}"
-                           IsVisible="{Binding IsText}"
-                           Foreground="{DynamicResource CitadelTextSecondary}"
-                           TextWrapping="Wrap" />
-                <Border IsVisible="{Binding IsMetric}"
-                        Background="{DynamicResource CitadelSurfaceElevated}"
-                        CornerRadius="6"
-                        Padding="8">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
-                    <TextBlock Text="{Binding Value}" FontWeight="Bold" />
-                  </StackPanel>
-                </Border>
-                <Button Content="{Binding Label}"
-                        IsVisible="{Binding IsActionButton}"
-                        Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).InvokeSidebarWidgetCommand}"
-                        CommandParameter="{Binding}"
-                        HorizontalAlignment="Stretch" />
-                <CheckBox Content="{Binding Label}"
-                          IsVisible="{Binding IsToggleItem}"
-                          IsChecked="{Binding IsChecked, Mode=OneWay}"
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Module Quick View"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource CitadelStatusSuccess}" />
+          <ComboBox ItemsSource="{Binding SidebarModules}"
+                    SelectedItem="{Binding SelectedSidebarModule}"
+                    DisplayMemberBinding="{Binding Manifest.Name}"
+                    HorizontalAlignment="Stretch" />
+          <TextBlock Text="{Binding SelectedSidebarUri}"
+                     FontSize="11"
+                     Foreground="{DynamicResource CitadelTextSecondary}"
+                     TextTrimming="CharacterEllipsis" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Content="Open Full Module"
+                    Command="{Binding OpenFullModuleCommand}"
+                    Background="{DynamicResource CitadelAccentPrimary}"
+                    Foreground="{DynamicResource CitadelTextPrimary}"
+                    HorizontalAlignment="Stretch" />
+            <Button Grid.Column="1"
+                    Content="Open Sidebar"
+                    Command="{Binding OpenSidebarInBrowserCommand}"
+                    HorizontalAlignment="Stretch" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding SidebarWidgets}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,0,0,6">
+                  <TextBlock Text="{Binding Label}"
+                             IsVisible="{Binding IsHeading}"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource CitadelAccentGlow}"
+                             Margin="0,6,0,2" />
+                  <TextBlock Text="{Binding Label}"
+                             IsVisible="{Binding IsText}"
+                             Foreground="{DynamicResource CitadelTextSecondary}"
+                             TextWrapping="Wrap" />
+                  <Border IsVisible="{Binding IsMetric}"
+                          Background="{DynamicResource CitadelSurfaceElevated}"
+                          BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="10,8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Label}" Foreground="{DynamicResource CitadelTextSecondary}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="Bold" Foreground="{DynamicResource CitadelStatusSuccess}" />
+                    </Grid>
+                  </Border>
+                  <Button Content="{Binding Label}"
+                          IsVisible="{Binding IsActionButton}"
                           Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).InvokeSidebarWidgetCommand}"
-                          CommandParameter="{Binding}" />
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+                          CommandParameter="{Binding}"
+                          HorizontalAlignment="Stretch" />
+                  <Border IsVisible="{Binding IsToggleItem}"
+                          Background="{DynamicResource CitadelSurfaceElevated}"
+                          BorderBrush="{DynamicResource CitadelBorderSubtle}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="8,5">
+                    <CheckBox Content="{Binding Label}"
+                              IsChecked="{Binding IsChecked, Mode=OneWay}"
+                              Command="{Binding $parent[Window].((vm:CommandCenterViewModel)DataContext).InvokeSidebarWidgetCommand}"
+                              CommandParameter="{Binding}" />
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
     </Border>
   </Grid>
 </Window>
