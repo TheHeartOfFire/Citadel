@@ -79,10 +79,15 @@ public sealed class HubServerApiTests : IClassFixture<HubServerApiTests.TestFact
         metrics!.Items.Should().ContainSingle(m => m.Id == "srv-metric-1");
 
         var pagesJson = await _client.GetStringAsync("/api/pages");
+        pagesJson.Should().Contain("\"moduleId\":\"hub\"");
+        pagesJson.Should().Contain("\"aliasPath\":\"/citadel\"");
         pagesJson.Should().Contain("\"moduleId\":\"sample\"");
         pagesJson.Should().Contain("\"name\":\"Sample\"");
         pagesJson.Should().Contain("\"aliasPath\":\"/citadel/sample\"");
         pagesJson.Should().Contain("http://localhost:5190");
+
+        var homeHtml = await _client.GetStringAsync("/");
+        homeHtml.Should().Contain("Citadel Hub");
 
         var ingestResponse = await _client.PostAsJsonAsync(
             "/api/ingest",

@@ -4,6 +4,16 @@
   "livePagesEndpoint": "http://localhost:55470/api/pages",
   "pages": [
     {
+      "moduleId": "hub",
+      "name": "Citadel Hub",
+      "aliasPath": "/citadel",
+      "baseUrl": "http://localhost:55470",
+      "pageUrl": "http://localhost:55470/",
+      "sidebarUrl": null,
+      "manifestUrl": "http://localhost:55470/api/pages",
+      "healthUrl": "http://localhost:55470/health"
+    },
+    {
       "moduleId": "planner",
       "name": "Citadel Planner",
       "aliasPath": "/citadel/planner",

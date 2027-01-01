@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Citadel Hub</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Citadel Hub</h1>
+        <p class="subtitle" id="northStarFocus">Loading North Star focus...</p>
+      </div>
+      <button type="button" class="btn-ghost" id="refreshBtn">Refresh</button>
+    </header>
+
+    <section class="card">
+      <h2>Quick Capture</h2>
+      <form id="ingestForm" class="inline-form">
+        <select id="ingestTarget"></select>
+        <input type="text" id="ingestText" placeholder="Capture a task, chore, or journal note..." required style="flex:1;" />
+        <button type="submit" class="btn-primary">Send</button>
+      </form>
+    </section>
+
+    <section class="metrics-strip" id="metricsStrip"></section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Connected Modules</h2>
+        <div id="modulesList" class="stack"></div>
+      </section>
+
+      <section class="card">
+        <h2>Aggregated Tasks</h2>
+        <ul id="tasksList" class="task-list"></ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Upcoming Schedule</h2>
+      <ul id="calendarList" class="task-list"></ul>
+    </section>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

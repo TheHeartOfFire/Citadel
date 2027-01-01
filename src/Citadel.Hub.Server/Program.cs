@@ -46,6 +46,9 @@ using (var scope = app.Services.CreateScope())
     await SqliteDatabaseInitializer.InitializeAsync(db, string.IsNullOrWhiteSpace(dataSource) ? null : dataSource);
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.Use(async (context, next) =>
 {
     var correlationId = context.Request.Headers[CitadelHeaders.CorrelationId].FirstOrDefault();
@@ -83,7 +86,7 @@ app.MapPut("/api/north-star", async (NorthStarProfile profile, INorthStarStore s
 app.MapGet("/api/modules", async (IModuleRegistry registry, CancellationToken ct) =>
     Results.Ok(await registry.GetAllAsync(ct)));
 
-app.MapGet("/api/pages", async (IModuleRegistry registry, CancellationToken ct) =>
+app.MapGet("/api/pages", async (HttpContext ctx, IModuleRegistry registry, CancellationToken ct) =>
 {
     var registered = await registry.GetAllAsync(ct);
     var discoveryDir = Path.Combine(appDataDir, "discovery");
@@ -114,7 +117,25 @@ app.MapGet("/api/pages", async (IModuleRegistry registry, CancellationToken ct) 
         }
     }
 
-    var pages = registered.Select(m =>
+    var hubBaseUrl = ctx.Request.Host.HasValue
+        ? $"{ctx.Request.Scheme}://{ctx.Request.Host}"
+        : "http://localhost:55470";
+
+    var pages = new List<PageManifestEntry>
+    {
+        new(
+            "hub",
+            "Citadel Hub",
+            "/citadel",
+            hubBaseUrl,
+            $"{hubBaseUrl}/",
+            null,
+            $"{hubBaseUrl}/api/pages",
+            $"{hubBaseUrl}/health",
+            true)
+    };
+
+    pages.AddRange(registered.Select(m =>
     {
         var baseUrl = (liveUrls.TryGetValue(m.ModuleId, out var live) ? live : m.BaseAddress.ToString()).TrimEnd('/');
         var pageUrl = string.IsNullOrWhiteSpace(m.Manifest.LaunchUrl) ? $"{baseUrl}/" : m.Manifest.LaunchUrl;
@@ -134,7 +155,7 @@ app.MapGet("/api/pages", async (IModuleRegistry registry, CancellationToken ct) 
             $"{baseUrl}/citadel/manifest",
             $"{baseUrl}/citadel/health",
             liveUrls.ContainsKey(m.ModuleId) || m.IsEnabled);
-    }).ToArray();
+    }));
 
     return Results.Ok(new { Ecosystem = "Citadel", GeneratedUtc = DateTimeOffset.UtcNow, Pages = pages });
 });

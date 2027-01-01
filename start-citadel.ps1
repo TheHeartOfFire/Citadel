@@ -15,6 +15,7 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
 $spokes = @(
+    @{ Name = "Hub.Server";  Project = "src/Citadel.Hub.Server/Citadel.Hub.Server.csproj";                         Url = "http://localhost:55470" }
     @{ Name = "Planner";     Project = "src/modules/Citadel.Modules.Planner/Citadel.Modules.Planner.csproj";         Url = "http://localhost:55481" }
     @{ Name = "ProjectMgmt"; Project = "src/modules/Citadel.Modules.ProjectMgmt/Citadel.Modules.ProjectMgmt.csproj"; Url = "http://localhost:55483" }
 )
@@ -26,12 +27,6 @@ if ($All) {
         @{ Name = "Biometrics"; Project = "src/modules/Citadel.Modules.Biometrics/Citadel.Modules.Biometrics.csproj"; Url = "http://localhost:55489" }
         @{ Name = "HoneyDo";    Project = "src/modules/Citadel.Modules.HoneyDo/Citadel.Modules.HoneyDo.csproj";       Url = "http://localhost:55491" }
         @{ Name = "Ai";         Project = "src/modules/Citadel.Modules.Ai/Citadel.Modules.Ai.csproj";                 Url = "http://localhost:55493" }
-    )
-}
-
-if ($IncludeServer) {
-    $spokes += @(
-        @{ Name = "Hub.Server"; Project = "src/Citadel.Hub.Server/Citadel.Hub.Server.csproj"; Url = "http://localhost:55470" }
     )
 }
 
