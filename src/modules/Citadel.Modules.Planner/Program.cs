@@ -77,8 +77,7 @@ app.UseCitadelSpoke(new ModuleManifest(
 
 app.MapGet("/citadel/tasks", async (PlannerService planner, CancellationToken ct) =>
 {
-    var all = await planner.GetAllTasksAsync(ct);
-    var radar = RadarFilter.GetActiveRadar(all, DateTimeOffset.UtcNow);
+    var radar = await planner.GetHubProjectedTasksAsync(ct: ct);
     var projected = radar.Select(t =>
         new CompiledTaskDto(t.Id, PlannerService.ModuleId, t.Title, t.IsCompleted, t.Priority, t.Scope, t.DueUtc, t.Tags)).ToArray();
     return Results.Ok(projected);

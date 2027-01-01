@@ -156,20 +156,35 @@ public sealed class PlannerServiceTests : IDisposable
             "project-mgmt",
             DateTimeOffset.UtcNow,
             "corr-4",
-            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core"]}""");
+            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core","synced-from:project-mgmt"]}""");
         var syncTaskEvt2 = new CitadelEventEnvelope(
             Guid.NewGuid(),
             "ProjectTaskSynced",
             "project-mgmt",
             DateTimeOffset.UtcNow,
             "corr-5",
-            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core"]}""");
+            """{"Title":"[Citadel] Build Core","Priority":"High","Impact":"Focused","Skill":"Architecture","Tags":["core","synced-from:project-mgmt"]}""");
 
         (await service.HandleExternalEventAsync(syncTaskEvt1)).Should().BeTrue();
         (await service.HandleExternalEventAsync(syncTaskEvt2)).Should().BeTrue();
 
         var allTasks = await service.GetAllTasksAsync();
         allTasks.Should().ContainSingle(t => t.Title == "[Citadel] Build Core" && t.Impact == TaskImpact.Focused);
+
+        var hubProjected = await service.GetHubProjectedTasksAsync();
+        hubProjected.Should().NotContain(t => t.Title == "[Citadel] Build Core");
+
+        var syncedCompletedEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "TaskCompleted",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-6",
+            """{"Id":"ptk-2","Title":"Build Core","Skill":"Architecture","Priority":"High"}""");
+        (await service.HandleExternalEventAsync(syncedCompletedEvt)).Should().BeTrue();
+
+        var afterComplete = await service.GetAllTasksAsync();
+        afterComplete.Single(t => t.Title == "[Citadel] Build Core").IsCompleted.Should().BeTrue();
     }
 
     public void Dispose() => _connection.Dispose();

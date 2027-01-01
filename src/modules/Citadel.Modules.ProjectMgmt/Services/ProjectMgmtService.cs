@@ -349,6 +349,10 @@ public sealed class ProjectMgmtService
         {
             tags = [.. tags, "low-hanging-fruit"];
         }
+        if (!tags.Contains("synced-from:project-mgmt", StringComparer.OrdinalIgnoreCase))
+        {
+            tags = [.. tags, "synced-from:project-mgmt"];
+        }
 
         return new IngestItemDto(
             $"{prefix}{task.Title}{priorityToken}{skillToken} @weekly",
@@ -370,6 +374,10 @@ public sealed class ProjectMgmtService
             taskLookup.TryGetValue(dto.Id, out var raw);
             var impact = raw?.ExecutionMode == ProjectExecutionMode.Async ? "LowImpact" : "Focused";
             var skill = string.IsNullOrWhiteSpace(raw?.SkillName) ? "Craft" : raw.SkillName;
+            var tags = (dto.Tags ?? [])
+                .Append("synced-from:project-mgmt")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
 
             events.Add(new CitadelEventEnvelope(
                 Guid.NewGuid(),
@@ -385,7 +393,7 @@ public sealed class ProjectMgmtService
                         Impact = impact,
                         Skill = skill,
                         dto.DueUtc,
-                        dto.Tags
+                        Tags = tags
                     },
                     CitadelJsonOptions.Default)));
         }

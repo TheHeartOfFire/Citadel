@@ -67,6 +67,21 @@ public sealed class PlannerService
     }
 
     /// <summary>
+    /// Returns active on-radar tasks owned by Planner for Hub aggregation,
+    /// excluding tasks already projected by another spoke (tagged <c>synced-from:*</c>).
+    /// </summary>
+    public async Task<IReadOnlyList<PlannerTask>> GetHubProjectedTasksAsync(
+        DateTimeOffset? nowUtc = null,
+        CancellationToken ct = default)
+    {
+        var all = await GetAllTasksAsync(ct);
+        var radar = RadarFilter.GetActiveRadar(all, nowUtc ?? DateTimeOffset.UtcNow);
+        return radar
+            .Where(t => t.Tags is null || !t.Tags.Any(tag => tag.StartsWith("synced-from:", StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+    }
+
+    /// <summary>
     /// Toggles task completion (supporting optional <paramref name="completedAtUtc"/> backdating),
     /// awards RPG XP to the task's skill, and builds emitted <see cref="CitadelEventEnvelope"/>s.
     /// </summary>
@@ -471,6 +486,24 @@ public sealed class PlannerService
                 project.LastFocusedUtc = timestampUtc;
             }
         }
+
+        if (!string.IsNullOrWhiteSpace(payload?.Title))
+        {
+            var suffix = $"] {payload.Title.Trim()}";
+            var syncedCandidates = await _db.Tasks
+                .Where(t => !t.IsCompleted && (t.Title == payload.Title.Trim() || t.Title.EndsWith(suffix)))
+                .ToListAsync(ct);
+
+            foreach (var candidate in syncedCandidates)
+            {
+                var tags = JsonSerializer.Deserialize<string[]>(candidate.TagsJson, CitadelJsonOptions.Default) ?? [];
+                if (tags.Any(tag => tag.StartsWith("synced-from:", StringComparison.OrdinalIgnoreCase)))
+                {
+                    candidate.IsCompleted = true;
+                    candidate.CompletedUtc = timestampUtc;
+                }
+            }
+        }
     }
 
     private async Task UpsertProjectTrackFromEventAsync(string? payloadJson, CancellationToken ct)
@@ -544,9 +577,16 @@ public sealed class PlannerService
         }
 
         var title = payload.Title.Trim();
-        var exists = await _db.Tasks.AnyAsync(t => !t.IsCompleted && t.Title == title, ct);
-        if (exists)
+        var existing = await _db.Tasks.FirstOrDefaultAsync(t => !t.IsCompleted && t.Title == title, ct);
+        if (existing is not null)
         {
+            if (payload.Tags is { Count: > 0 })
+            {
+                var currentTags = JsonSerializer.Deserialize<string[]>(existing.TagsJson, CitadelJsonOptions.Default) ?? [];
+                var merged = currentTags.Concat(payload.Tags).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                existing.TagsJson = JsonSerializer.Serialize(merged, CitadelJsonOptions.Default);
+            }
+
             return;
         }
 
