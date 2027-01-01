@@ -67,7 +67,7 @@ public static class CitadelModuleExtensions
             : discoveryDirectory;
         var heartbeatPath = Path.Combine(dir, $"{manifest.Id}.json");
 
-        app.Lifetime.ApplicationStarted.Register(() =>
+        void WriteHeartbeat()
         {
             var baseUrl = app.Urls.FirstOrDefault()
                 ?? (string.IsNullOrWhiteSpace(manifest.LaunchUrl) ? "http://localhost:5000" : manifest.LaunchUrl);
@@ -81,14 +81,53 @@ public static class CitadelModuleExtensions
                 UpdatedUtc = DateTimeOffset.UtcNow
             };
             File.WriteAllText(heartbeatPath, JsonSerializer.Serialize(heartbeat, CitadelJsonOptions.Default));
+        }
+
+        Timer? refreshTimer = null;
+
+        app.Lifetime.ApplicationStarted.Register(() =>
+        {
+            WriteHeartbeat();
+            refreshTimer = new Timer(_ =>
+            {
+                try
+                {
+                    if (!File.Exists(heartbeatPath))
+                    {
+                        WriteHeartbeat();
+                    }
+                }
+                catch
+                {
+                    // Ignore transient file I/O errors during shutdown.
+                }
+            }, null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
         });
 
         app.Lifetime.ApplicationStopping.Register(() =>
         {
-            if (File.Exists(heartbeatPath))
+            refreshTimer?.Dispose();
+            if (!File.Exists(heartbeatPath))
             {
-                File.Delete(heartbeatPath);
+                return;
             }
+
+            try
+            {
+                var doc = JsonDocument.Parse(File.ReadAllText(heartbeatPath));
+                if (doc.RootElement.TryGetProperty("processId", out var pidProp)
+                    && pidProp.TryGetInt32(out var ownerPid)
+                    && ownerPid != Environment.ProcessId)
+                {
+                    return;
+                }
+            }
+            catch
+            {
+                // If unreadable, fall through and clean up.
+            }
+
+            File.Delete(heartbeatPath);
         });
 
         return app;
