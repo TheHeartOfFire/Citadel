@@ -76,6 +76,7 @@ async function refresh() {
         <p class="hint" style="margin:4px 0 0;">${escapeHtml(project.description || 'No project description yet.')}</p>
       </div>
       <div class="inline-form">
+        <button type="button" class="btn-ghost" id="syncPlannerBtn">Sync to Planner</button>
         <button type="button" class="btn-ghost" id="editProjectBtn">${editingProject ? 'Close Edit' : 'Edit Info'}</button>
         <button type="button" class="btn-ghost" id="deleteProjectBtn" style="border-color:#F87171;color:#F87171;">Delete</button>
       </div>
@@ -95,6 +96,15 @@ async function refresh() {
     </div>
     <div id="phasesContainer"></div>
   `;
+
+  document.getElementById('syncPlannerBtn').addEventListener('click', async e => {
+    const btn = e.target;
+    btn.disabled = true;
+    btn.textContent = 'Syncing...';
+    const r = await fetch('/api/pm/sync-planner', { method: 'POST' });
+    btn.textContent = r.ok ? 'Synced!' : 'Sync Failed';
+    setTimeout(() => { btn.textContent = 'Sync to Planner'; btn.disabled = false; }, 1600);
+  });
 
   document.getElementById('editProjectBtn').addEventListener('click', () => {
     editingProject = !editingProject;
@@ -187,9 +197,22 @@ async function refresh() {
             <span style="${t.isCompleted ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escapeHtml(t.title)}</span>
             <span class="badge" style="margin-left:6px;">${escapeHtml(t.executionMode)}</span>
           </div>
-          <button class="btn-ghost">${t.isCompleted ? 'Undo' : 'Done'}</button>
+          <div class="inline-form">
+            ${t.isCompleted ? '' : '<button type="button" class="btn-ghost send-planner-btn">→ Planner</button>'}
+            <button type="button" class="btn-ghost toggle-task-btn">${t.isCompleted ? 'Undo' : 'Done'}</button>
+          </div>
         `;
-        li.querySelector('button').addEventListener('click', () => toggleTask(t.id));
+        li.querySelector('.toggle-task-btn').addEventListener('click', () => toggleTask(t.id));
+        const sendBtn = li.querySelector('.send-planner-btn');
+        if (sendBtn) {
+          sendBtn.addEventListener('click', async () => {
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+            const r = await fetch(`/api/pm/tasks/${encodeURIComponent(t.id)}/send-to-planner`, { method: 'POST' });
+            sendBtn.textContent = r.ok ? 'Sent!' : 'Planner Offline';
+            setTimeout(() => { sendBtn.textContent = '→ Planner'; sendBtn.disabled = false; }, 1800);
+          });
+        }
         ul.appendChild(li);
       });
     }

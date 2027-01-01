@@ -24,6 +24,9 @@ public static class CitadelModuleExtensions
         services.ConfigureHttpJsonOptions(options =>
             CitadelJsonOptions.ApplyTo(options.SerializerOptions));
 
+        services.AddHttpClient();
+        services.AddSingleton<ISpokeDispatcher, DiscoverySpokeDispatcher>();
+
         return services;
     }
 

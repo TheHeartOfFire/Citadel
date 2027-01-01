@@ -100,5 +100,56 @@ public sealed class PlannerServiceTests : IDisposable
         rpg.Skills.Should().ContainSingle(s => s.Name == "Fitness" && s.ProgressPercent >= 0);
     }
 
+    [Fact]
+    public async Task HandleExternalEventAsync_ShouldSyncProjects_AwardRpgXp_AndDeduplicate()
+    {
+        await using var db = new PlannerDbContext(_dbOptions);
+        var service = new PlannerService(db);
+
+        var createdEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "ProjectCreated",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-1",
+            """{"Id":"prj-citadel1","Name":"Citadel","IsCompleted":false}""");
+
+        (await service.HandleExternalEventAsync(createdEvt)).Should().BeTrue();
+        (await service.HandleExternalEventAsync(createdEvt)).Should().BeFalse();
+
+        var focus = await service.GetProjectFocusAsync();
+        focus.ActiveProject.Should().NotBeNull();
+        focus.ActiveProject!.Id.Should().Be("prj-citadel1");
+        focus.ActiveProject.Name.Should().Be("Citadel");
+
+        var taskDoneEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "TaskCompleted",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-2",
+            """{"Id":"ptk-1","Title":"Wire Bus","Skill":"Architecture","Priority":"High","ProjectId":"prj-citadel1"}""");
+
+        (await service.HandleExternalEventAsync(taskDoneEvt)).Should().BeTrue();
+        (await service.HandleExternalEventAsync(taskDoneEvt)).Should().BeFalse();
+
+        var rpg = await service.GetRpgProfileAsync();
+        rpg.Skills.Should().ContainSingle(s => s.Name == "Architecture" && s.TotalXp == 50);
+
+        var updatedProject = await db.Projects.SingleAsync(p => p.Id == "prj-citadel1");
+        updatedProject.LastFocusedUtc.Should().NotBeNull();
+
+        var deletedEvt = new CitadelEventEnvelope(
+            Guid.NewGuid(),
+            "ProjectDeleted",
+            "project-mgmt",
+            DateTimeOffset.UtcNow,
+            "corr-3",
+            """{"Id":"prj-citadel1"}""");
+
+        (await service.HandleExternalEventAsync(deletedEvt)).Should().BeTrue();
+        (await db.Projects.CountAsync()).Should().Be(0);
+    }
+
     public void Dispose() => _connection.Dispose();
 }

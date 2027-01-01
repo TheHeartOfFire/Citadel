@@ -40,6 +40,14 @@ using (var scope = app.Services.CreateScope())
         );
         """);
 
+    await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "ProcessedEvents" (
+            "EventId" TEXT NOT NULL CONSTRAINT "PK_ProcessedEvents" PRIMARY KEY,
+            "EventType" TEXT NOT NULL,
+            "ProcessedUtc" TEXT NOT NULL
+        );
+        """);
+
     var conn = db.Database.GetDbConnection();
     await conn.OpenAsync();
     using var cmd = conn.CreateCommand();
@@ -131,8 +139,11 @@ app.MapPost("/citadel/ingest", async (IngestItemDto item, PlannerService planner
     return Results.Created($"/citadel/tasks/{created.Id}", dto);
 });
 
-app.MapPost("/citadel/events", (CitadelEventEnvelope envelope) =>
-    Results.Accepted(value: new { received = envelope.EventId, envelope.EventType }));
+app.MapPost("/citadel/events", async (CitadelEventEnvelope envelope, PlannerService planner, CancellationToken ct) =>
+{
+    var applied = await planner.HandleExternalEventAsync(envelope, ct);
+    return Results.Accepted(value: new { received = envelope.EventId, envelope.EventType, applied });
+});
 
 app.MapGet("/citadel/history", async (DateTimeOffset? from, DateTimeOffset? to, PlannerService planner, CancellationToken ct) =>
 {

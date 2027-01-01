@@ -229,13 +229,27 @@ public sealed class ProjectMgmtService
 
         if (entity.IsCompleted)
         {
+            var projectId = await _db.Phases
+                .Where(ph => ph.Id == entity.PhaseId)
+                .Select(ph => ph.ProjectId)
+                .FirstOrDefaultAsync(ct);
+
             events.Add(new CitadelEventEnvelope(
                 Guid.NewGuid(),
                 "TaskCompleted",
                 ModuleId,
                 DateTimeOffset.UtcNow,
                 cid,
-                JsonSerializer.Serialize(new { entity.Id, entity.Title, Skill = entity.SkillName ?? "Craft" }, CitadelJsonOptions.Default)));
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        entity.Id,
+                        entity.Title,
+                        Skill = entity.SkillName ?? "Craft",
+                        entity.Priority,
+                        ProjectId = projectId
+                    },
+                    CitadelJsonOptions.Default)));
 
             var phaseComplete = !await _db.Tasks.AnyAsync(t => t.PhaseId == entity.PhaseId && !t.IsCompleted, ct);
             if (phaseComplete)
@@ -291,6 +305,56 @@ public sealed class ProjectMgmtService
             new MetricCardDto("pm-phase-progress", ModuleId, "Active Phase Progress", $"{phasePct}%", activePhase?.Name, Category: MetricCategory.Productivity),
             new MetricCardDto("pm-unblocked", ModuleId, "Unblocked Tasks", unblocked.Count.ToString(), Category: MetricCategory.Productivity)
         ];
+    }
+
+    /// <summary>Builds a <see cref="CitadelEventEnvelope"/> for project lifecycle synchronization.</summary>
+    public static CitadelEventEnvelope BuildProjectEvent(
+        string eventType,
+        string projectId,
+        string name,
+        bool isCompleted = false,
+        string? correlationId = null) =>
+        new(
+            Guid.NewGuid(),
+            eventType,
+            ModuleId,
+            DateTimeOffset.UtcNow,
+            string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString("N") : correlationId,
+            JsonSerializer.Serialize(new { Id = projectId, Name = name, IsCompleted = isCompleted }, CitadelJsonOptions.Default));
+
+    /// <summary>Builds an <see cref="IngestItemDto"/> targeting <c>planner</c> for a project task.</summary>
+    public async Task<IngestItemDto?> BuildPlannerIngestItemAsync(string taskId, CancellationToken ct = default)
+    {
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == taskId, ct);
+        if (task is null)
+        {
+            return null;
+        }
+
+        var phase = await _db.Phases.AsNoTracking().FirstOrDefaultAsync(p => p.Id == task.PhaseId, ct);
+        var project = phase is null
+            ? null
+            : await _db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == phase.ProjectId, ct);
+
+        var priorityToken = task.Priority switch
+        {
+            TaskPriority.High => " !high",
+            TaskPriority.Low => " !low",
+            _ => string.Empty
+        };
+        var skillToken = string.IsNullOrWhiteSpace(task.SkillName) ? " +Craft" : $" +{task.SkillName.Replace(" ", "")}";
+        var prefix = project is null ? string.Empty : $"[{project.Name}] ";
+        var tags = JsonSerializer.Deserialize<string[]>(task.TagsJson, CitadelJsonOptions.Default) ?? [];
+        if (task.ExecutionMode == ProjectExecutionMode.Async && !tags.Contains("low-hanging-fruit", StringComparer.OrdinalIgnoreCase))
+        {
+            tags = [.. tags, "low-hanging-fruit"];
+        }
+
+        return new IngestItemDto(
+            $"{prefix}{task.Title}{priorityToken}{skillToken} @weekly",
+            "planner",
+            task.Priority,
+            tags);
     }
 
     private static ProjectTask ToModel(ProjectTaskEntity e) =>

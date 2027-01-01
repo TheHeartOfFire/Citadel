@@ -78,5 +78,31 @@ public sealed class ProjectMgmtServiceTests : IDisposable
         tasks.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task BuildPlannerIngestItem_And_ToggleEvent_ShouldCarryProjectContextAndPriority()
+    {
+        await using var db = new ProjectMgmtDbContext(_dbOptions);
+        var service = new ProjectMgmtService(db);
+
+        var project = await service.CreateProjectAsync("Citadel");
+        var (_, phases, _) = await service.GetSnapshotAsync();
+        var phase1 = phases.Single(p => p.ProjectId == project.Id);
+        var task = await service.AddTaskAsync(phase1.Id, "Wire Event Bus", ProjectExecutionMode.Async, TaskPriority.High, "Architecture");
+
+        var ingest = await service.BuildPlannerIngestItemAsync(task.Id);
+        ingest.Should().NotBeNull();
+        ingest!.TargetModuleId.Should().Be("planner");
+        ingest.Priority.Should().Be(TaskPriority.High);
+        ingest.RawText.Should().Contain("[Citadel] Wire Event Bus");
+        ingest.RawText.Should().Contain("!high");
+        ingest.RawText.Should().Contain("+Architecture");
+        ingest.Tags.Should().Contain("low-hanging-fruit");
+
+        var outcome = await service.ToggleTaskAsync(task.Id, "corr-sync-1");
+        var evt = outcome!.EmittedEvents.Single(e => e.EventType == "TaskCompleted");
+        evt.PayloadJson.Should().Contain(project.Id);
+        evt.PayloadJson.Should().Contain("High");
+    }
+
     public void Dispose() => _connection.Dispose();
 }

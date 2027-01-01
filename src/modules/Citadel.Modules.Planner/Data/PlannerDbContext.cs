@@ -25,6 +25,9 @@ public sealed class PlannerDbContext : DbContext
     /// <summary>Persisted concurrent project tracks for focus rotation.</summary>
     public DbSet<ProjectTrackEntity> Projects => Set<ProjectTrackEntity>();
 
+    /// <summary>Persisted processed external event IDs for idempotency.</summary>
+    public DbSet<ProcessedEventEntity> ProcessedEvents => Set<ProcessedEventEntity>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,6 +64,12 @@ public sealed class PlannerDbContext : DbContext
         {
             e.ToTable("Projects");
             e.HasKey(x => x.Id);
+        });
+
+        modelBuilder.Entity<ProcessedEventEntity>(e =>
+        {
+            e.ToTable("ProcessedEvents");
+            e.HasKey(x => x.EventId);
         });
     }
 }

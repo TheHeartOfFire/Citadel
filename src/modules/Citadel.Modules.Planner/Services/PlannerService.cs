@@ -406,6 +406,135 @@ public sealed class PlannerService
             completedInRange);
     }
 
+    /// <summary>
+    /// Handles an incoming cross-module <see cref="CitadelEventEnvelope"/> idempotently:
+    /// awards RPG XP on <c>TaskCompleted</c> and syncs <c>ProjectCreated</c>/<c>ProjectUpdated</c>/<c>ProjectDeleted</c>.
+    /// </summary>
+    /// <returns><see langword="true"/> if the event was newly processed; <see langword="false"/> if duplicate.</returns>
+    public async Task<bool> HandleExternalEventAsync(CitadelEventEnvelope envelope, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        if (string.Equals(envelope.SourceModuleId, ModuleId, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var alreadyProcessed = await _db.ProcessedEvents.AnyAsync(e => e.EventId == envelope.EventId, ct);
+        if (alreadyProcessed)
+        {
+            return false;
+        }
+
+        _db.ProcessedEvents.Add(new ProcessedEventEntity
+        {
+            EventId = envelope.EventId,
+            EventType = envelope.EventType,
+            ProcessedUtc = DateTimeOffset.UtcNow
+        });
+
+        switch (envelope.EventType)
+        {
+            case "TaskCompleted":
+                await HandleExternalTaskCompletedAsync(envelope.PayloadJson, envelope.TimestampUtc, ct);
+                break;
+            case "ProjectCreated":
+            case "ProjectUpdated":
+                await UpsertProjectTrackFromEventAsync(envelope.PayloadJson, ct);
+                break;
+            case "ProjectDeleted":
+                await DeleteProjectTrackFromEventAsync(envelope.PayloadJson, ct);
+                break;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private async Task HandleExternalTaskCompletedAsync(string? payloadJson, DateTimeOffset timestampUtc, CancellationToken ct)
+    {
+        var payload = TryDeserialize<ExternalTaskCompletedPayload>(payloadJson);
+        var skillName = string.IsNullOrWhiteSpace(payload?.Skill) ? "Craft" : payload.Skill.Trim();
+        var priority = payload?.Priority ?? TaskPriority.Normal;
+        var xp = XpCalculator.CalculateTaskXp(priority);
+
+        await AwardSkillXpAsync(skillName, xp, ct);
+
+        if (!string.IsNullOrWhiteSpace(payload?.ProjectId))
+        {
+            var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == payload.ProjectId, ct);
+            if (project is not null)
+            {
+                project.LastFocusedUtc = timestampUtc;
+            }
+        }
+    }
+
+    private async Task UpsertProjectTrackFromEventAsync(string? payloadJson, CancellationToken ct)
+    {
+        var payload = TryDeserialize<ExternalProjectPayload>(payloadJson);
+        if (payload is null || string.IsNullOrWhiteSpace(payload.Id) || string.IsNullOrWhiteSpace(payload.Name))
+        {
+            return;
+        }
+
+        var existing = await _db.Projects.FirstOrDefaultAsync(p => p.Id == payload.Id, ct);
+        if (existing is null)
+        {
+            var nextOrder = (await _db.Projects.CountAsync(ct)) + 1;
+            _db.Projects.Add(new ProjectTrackEntity
+            {
+                Id = payload.Id,
+                Name = payload.Name.Trim(),
+                RotationOrder = nextOrder,
+                HardDeadlineUtc = payload.TargetDateUtc,
+                DeadlineLeadDays = 14,
+                IsCompleted = payload.IsCompleted
+            });
+        }
+        else
+        {
+            existing.Name = payload.Name.Trim();
+            existing.HardDeadlineUtc = payload.TargetDateUtc ?? existing.HardDeadlineUtc;
+            existing.IsCompleted = payload.IsCompleted;
+        }
+    }
+
+    private async Task DeleteProjectTrackFromEventAsync(string? payloadJson, CancellationToken ct)
+    {
+        var payload = TryDeserialize<ExternalProjectPayload>(payloadJson);
+        if (payload is null || string.IsNullOrWhiteSpace(payload.Id))
+        {
+            return;
+        }
+
+        var existing = await _db.Projects.FirstOrDefaultAsync(p => p.Id == payload.Id, ct);
+        if (existing is not null)
+        {
+            _db.Projects.Remove(existing);
+        }
+    }
+
+    private static T? TryDeserialize<T>(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return default;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, CitadelJsonOptions.Default);
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    private sealed record ExternalTaskCompletedPayload(string? Id, string? Title, string? Skill, TaskPriority? Priority, string? ProjectId);
+    private sealed record ExternalProjectPayload(string? Id, string? Name, DateTimeOffset? TargetDateUtc, bool IsCompleted);
+
     private async Task<(bool LeveledUp, SkillProgress Progress)> AwardSkillXpAsync(string skillName, int xp, CancellationToken ct)
     {
         var entity = await _db.Skills.FirstOrDefaultAsync(s => s.Name == skillName, ct);

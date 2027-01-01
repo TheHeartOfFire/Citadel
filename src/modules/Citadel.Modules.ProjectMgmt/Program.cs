@@ -50,6 +50,7 @@ app.MapGet("/citadel/tasks", async (ProjectMgmtService pm, CancellationToken ct)
 app.MapPost("/citadel/tasks/{id}/toggle", async (
     string id,
     ProjectMgmtService pm,
+    ISpokeDispatcher dispatcher,
     HttpContext ctx,
     CancellationToken ct) =>
 {
@@ -60,6 +61,7 @@ app.MapPost("/citadel/tasks/{id}/toggle", async (
         return Results.NotFound();
     }
 
+    await dispatcher.PublishEventsAsync(outcome.EmittedEvents, ct);
     var t = outcome.Task;
     return Results.Ok(new CompiledTaskDto(t.Id, ProjectMgmtService.ModuleId, t.Title, t.IsCompleted, t.Priority, IntentionScope.Weekly, Tags: t.Tags));
 });
@@ -122,17 +124,59 @@ app.MapGet("/api/pm/dashboard", async (ProjectMgmtService pm, CancellationToken 
     return Results.Ok(new { Projects = projects, Phases = phases, Tasks = tasks, Metrics = metrics });
 });
 
-app.MapPost("/api/pm/projects", async (CreatePmProjectRequest req, ProjectMgmtService pm, CancellationToken ct) =>
-    Results.Created("/api/pm/projects", await pm.CreateProjectAsync(req.Name, req.Description, ct)));
-
-app.MapPut("/api/pm/projects/{id}", async (string id, CreatePmProjectRequest req, ProjectMgmtService pm, CancellationToken ct) =>
+app.MapPost("/api/pm/projects", async (CreatePmProjectRequest req, ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
 {
-    var updated = await pm.UpdateProjectAsync(id, req.Name, req.Description, ct);
-    return updated is null ? Results.NotFound() : Results.Ok(updated);
+    var created = await pm.CreateProjectAsync(req.Name, req.Description, ct);
+    await dispatcher.PublishEventsAsync([ProjectMgmtService.BuildProjectEvent("ProjectCreated", created.Id, created.Name, created.IsCompleted)], ct);
+    return Results.Created("/api/pm/projects", created);
 });
 
-app.MapDelete("/api/pm/projects/{id}", async (string id, ProjectMgmtService pm, CancellationToken ct) =>
-    await pm.DeleteProjectAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+app.MapPut("/api/pm/projects/{id}", async (string id, CreatePmProjectRequest req, ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
+{
+    var updated = await pm.UpdateProjectAsync(id, req.Name, req.Description, ct);
+    if (updated is null)
+    {
+        return Results.NotFound();
+    }
+
+    await dispatcher.PublishEventsAsync([ProjectMgmtService.BuildProjectEvent("ProjectUpdated", updated.Id, updated.Name, updated.IsCompleted)], ct);
+    return Results.Ok(updated);
+});
+
+app.MapDelete("/api/pm/projects/{id}", async (string id, ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
+{
+    if (!await pm.DeleteProjectAsync(id, ct))
+    {
+        return Results.NotFound();
+    }
+
+    await dispatcher.PublishEventsAsync([ProjectMgmtService.BuildProjectEvent("ProjectDeleted", id, string.Empty)], ct);
+    return Results.NoContent();
+});
+
+app.MapPost("/api/pm/sync-planner", async (ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
+{
+    var (projects, _, _) = await pm.GetSnapshotAsync(ct);
+    var events = projects
+        .Select(p => ProjectMgmtService.BuildProjectEvent("ProjectUpdated", p.Id, p.Name, p.IsCompleted))
+        .ToArray();
+    await dispatcher.PublishEventsAsync(events, ct);
+    return Results.Ok(new { syncedProjects = events.Length });
+});
+
+app.MapPost("/api/pm/tasks/{id}/send-to-planner", async (string id, ProjectMgmtService pm, ISpokeDispatcher dispatcher, CancellationToken ct) =>
+{
+    var ingest = await pm.BuildPlannerIngestItemAsync(id, ct);
+    if (ingest is null)
+    {
+        return Results.NotFound();
+    }
+
+    var created = await dispatcher.SendIngestAsync("planner", ingest, ct);
+    return created is null
+        ? Results.Problem("Planner module is not reachable via discovery.", statusCode: StatusCodes.Status503ServiceUnavailable)
+        : Results.Ok(created);
+});
 
 app.MapPost("/api/pm/phases", async (CreatePmPhaseRequest req, ProjectMgmtService pm, CancellationToken ct) =>
     Results.Created("/api/pm/phases", await pm.AddPhaseAsync(req.ProjectId, req.Name, req.TargetDateUtc, ct)));
