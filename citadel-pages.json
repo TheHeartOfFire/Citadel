@@ -1,0 +1,77 @@
+{
+  "ecosystem": "Citadel",
+  "hubServerUrl": "http://localhost:55470",
+  "livePagesEndpoint": "http://localhost:55470/api/pages",
+  "pages": [
+    {
+      "moduleId": "planner",
+      "name": "Citadel Planner",
+      "aliasPath": "/citadel/planner",
+      "baseUrl": "http://localhost:55481",
+      "pageUrl": "http://localhost:55481/",
+      "sidebarUrl": "http://localhost:55481/citadel/sidebar",
+      "manifestUrl": "http://localhost:55481/citadel/manifest",
+      "healthUrl": "http://localhost:55481/citadel/health"
+    },
+    {
+      "moduleId": "project-mgmt",
+      "name": "Citadel Projects",
+      "aliasPath": "/citadel/projects",
+      "baseUrl": "http://localhost:55483",
+      "pageUrl": "http://localhost:55483/",
+      "sidebarUrl": "http://localhost:55483/citadel/sidebar",
+      "manifestUrl": "http://localhost:55483/citadel/manifest",
+      "healthUrl": "http://localhost:55483/citadel/health"
+    },
+    {
+      "moduleId": "budget",
+      "name": "Citadel Budget",
+      "aliasPath": "/citadel/budget",
+      "baseUrl": "http://localhost:55485",
+      "pageUrl": "http://localhost:55485/",
+      "sidebarUrl": "http://localhost:55485/citadel/sidebar",
+      "manifestUrl": "http://localhost:55485/citadel/manifest",
+      "healthUrl": "http://localhost:55485/citadel/health"
+    },
+    {
+      "moduleId": "journaling",
+      "name": "Citadel Journal",
+      "aliasPath": "/citadel/journal",
+      "baseUrl": "http://localhost:55487",
+      "pageUrl": "http://localhost:55487/",
+      "sidebarUrl": "http://localhost:55487/citadel/sidebar",
+      "manifestUrl": "http://localhost:55487/citadel/manifest",
+      "healthUrl": "http://localhost:55487/citadel/health"
+    },
+    {
+      "moduleId": "biometrics",
+      "name": "Citadel Biometrics",
+      "aliasPath": "/citadel/biometrics",
+      "baseUrl": "http://localhost:55489",
+      "pageUrl": "http://localhost:55489/",
+      "sidebarUrl": "http://localhost:55489/citadel/sidebar",
+      "manifestUrl": "http://localhost:55489/citadel/manifest",
+      "healthUrl": "http://localhost:55489/citadel/health"
+    },
+    {
+      "moduleId": "honey-do",
+      "name": "Citadel Honey-Do",
+      "aliasPath": "/citadel/honey-do",
+      "baseUrl": "http://localhost:55491",
+      "pageUrl": "http://localhost:55491/",
+      "sidebarUrl": "http://localhost:55491/citadel/sidebar",
+      "manifestUrl": "http://localhost:55491/citadel/manifest",
+      "healthUrl": "http://localhost:55491/citadel/health"
+    },
+    {
+      "moduleId": "ai",
+      "name": "Citadel AI",
+      "aliasPath": "/citadel/ai",
+      "baseUrl": "http://localhost:55493",
+      "pageUrl": "http://localhost:55493/",
+      "sidebarUrl": "http://localhost:55493/citadel/sidebar",
+      "manifestUrl": "http://localhost:55493/citadel/manifest",
+      "healthUrl": "http://localhost:55493/citadel/health"
+    }
+  ]
+}

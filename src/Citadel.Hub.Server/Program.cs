@@ -83,6 +83,62 @@ app.MapPut("/api/north-star", async (NorthStarProfile profile, INorthStarStore s
 app.MapGet("/api/modules", async (IModuleRegistry registry, CancellationToken ct) =>
     Results.Ok(await registry.GetAllAsync(ct)));
 
+app.MapGet("/api/pages", async (IModuleRegistry registry, CancellationToken ct) =>
+{
+    var registered = await registry.GetAllAsync(ct);
+    var discoveryDir = Path.Combine(appDataDir, "discovery");
+    var liveUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    if (Directory.Exists(discoveryDir))
+    {
+        foreach (var file in Directory.EnumerateFiles(discoveryDir, "*.json"))
+        {
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+                if (doc.RootElement.TryGetProperty("moduleId", out var idProp)
+                    && doc.RootElement.TryGetProperty("manifestUrl", out var urlProp))
+                {
+                    var id = idProp.GetString();
+                    var url = urlProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(id) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                    {
+                        liveUrls[id] = uri.GetLeftPart(UriPartial.Authority);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore malformed or concurrently rewritten heartbeat files.
+            }
+        }
+    }
+
+    var pages = registered.Select(m =>
+    {
+        var baseUrl = (liveUrls.TryGetValue(m.ModuleId, out var live) ? live : m.BaseAddress.ToString()).TrimEnd('/');
+        var pageUrl = string.IsNullOrWhiteSpace(m.Manifest.LaunchUrl) ? $"{baseUrl}/" : m.Manifest.LaunchUrl;
+        var sidebarUrl = string.IsNullOrWhiteSpace(m.Manifest.SidebarUrl)
+            ? null
+            : (m.Manifest.SidebarUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? m.Manifest.SidebarUrl
+                : $"{baseUrl}/{m.Manifest.SidebarUrl.TrimStart('/')}");
+
+        return new PageManifestEntry(
+            m.ModuleId,
+            m.Manifest.Name,
+            $"/citadel/{m.ModuleId}",
+            baseUrl,
+            pageUrl,
+            sidebarUrl,
+            $"{baseUrl}/citadel/manifest",
+            $"{baseUrl}/citadel/health",
+            liveUrls.ContainsKey(m.ModuleId) || m.IsEnabled);
+    }).ToArray();
+
+    return Results.Ok(new { Ecosystem = "Citadel", GeneratedUtc = DateTimeOffset.UtcNow, Pages = pages });
+});
+
 app.MapPost("/api/modules/register", async (
     RegisterModuleRequest request,
     IModuleRegistry registry,
